@@ -1,0 +1,23 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+.env*
+*.log
+
+# Sky's The Limit 2026 hackathon data: licensed, must not be committed
+stl-hackathon-2026-grid-starter/
+data-local/
+*.zst
+*.jsonl
+*.parquet
+*.sqlite
+*.duckdb
+
+# demo video working files
+demo/audio/
+demo/raw/
+demo/out/
+demo/timeline.json
+__pycache__/
+e2e/shots/

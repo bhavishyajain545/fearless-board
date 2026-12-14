@@ -1,0 +1,187 @@
+import type { BanCell, ChampCell, EventInfo, LeagueBucket, PickCell, RawGame, Stats, TeamBucket, TeamEntry } from "./types";
+
+export const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+export function emptyBucket(): TeamBucket {
+  return {
+    games: 0, wins: 0, blue: [0, 0], red: [0, 0], gameNo: [0, 0, 0, 0, 0],
+    picks: {}, bans: {}, bansAgainst: {}, players: {},
+    macro: { blood: 0, dragon: 0, tower: 0, herald: 0, baron: 0, grubs: 0, seconds: 0, n: 0 },
+  };
+}
+
+const emptyPick = (): PickCell => ({ g: 0, w: 0, role: [0, 0, 0, 0, 0], rw: [0, 0, 0, 0, 0], gameNo: [0, 0, 0, 0, 0], blue: 0, p1: 0, fp: 0 });
+const emptyBan = (): BanCell => ({ n: 0, gameNo: [0, 0, 0, 0, 0], blue: 0, p1: 0 });
+const emptyChamp = (): ChampCell => ({ g: 0, w: 0, bans: 0, role: [0, 0, 0, 0, 0] });
+
+/** "PT28M59.998S" -> seconds */
+export function isoSeconds(text: string | null | undefined): number {
+  if (!text) return 0;
+  const m = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:([\d.]+)S)?$/.exec(text);
+  if (!m) return 0;
+  return Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0);
+}
+
+export const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+
+export interface AggregateOptions {
+  /** Pairs and match-ups seen in fewer games than this are dropped (they are noise, and it keeps the file small). */
+  minPairGames?: number;
+  source?: string;
+  generated?: string;
+}
+
+/**
+ * Turns per-game records into the additive statistics the app ships with.
+ * The output holds counts only: no game, series or draft can be rebuilt from it.
+ */
+export function aggregate(games: RawGame[], options: AggregateOptions = {}): Stats {
+  const minPair = options.minPairGames ?? 4;
+  const events = new Map<string, EventInfo>();
+  const teams = new Map<string, TeamEntry>();
+  const league: Record<string, LeagueBucket> = {};
+  const pairs: Record<string, [number, number]> = {};
+  const versus: Record<string, [number, number]> = {};
+  const champions = new Set<string>();
+  const seriesIds = new Set<string>();
+
+  for (const game of games) {
+    if (game.teams.length !== 2) continue;
+    seriesIds.add(`${game.series}/${game.session}`);
+    const eventId = slug(game.event);
+    let event = events.get(eventId);
+    if (!event) {
+      const year = Number(/(20\d\d)/.exec(game.event)?.[1] ?? game.date.slice(0, 4));
+      event = { id: eventId, name: game.event, league: game.event.split(" - ")[0], year, from: game.date, to: game.date, games: 0 };
+      events.set(eventId, event);
+    }
+    event.games++;
+    if (game.date < event.from) event.from = game.date;
+    if (game.date > event.to) event.to = game.date;
+
+    const lb = (league[eventId] ??= { games: 0, blueWins: 0, champs: {} });
+    lb.games++;
+    const gameNo = Math.min(Math.max(game.game, 1), 5) - 1;
+
+    const bans: Record<string, string[]> = {};
+    const pickOrder: Record<string, string[]> = {};
+    let firstPick: string | null = null;
+    for (const action of game.draft) {
+      champions.add(action.champ);
+      if (action.type === "ban") (bans[action.team] ??= []).push(action.champ);
+      else {
+        (pickOrder[action.team] ??= []).push(action.champ);
+        firstPick ??= action.champ;
+      }
+    }
+
+    for (const team of game.teams) {
+      const opponent = game.teams.find((t) => t !== team)!;
+      let entry = teams.get(team.id);
+      if (!entry) {
+        entry = { id: team.id, name: team.name, leagues: [], lastSeen: game.date, events: {} };
+        teams.set(team.id, entry);
+      }
+      if (game.date >= entry.lastSeen) {
+        entry.lastSeen = game.date;
+        entry.name = team.name;
+      }
+      if (!entry.leagues.includes(event.league)) entry.leagues.push(event.league);
+      const bucket = (entry.events[eventId] ??= emptyBucket());
+      const won = team.won ? 1 : 0;
+      bucket.games++;
+      bucket.wins += won;
+      bucket[team.side][0]++;
+      bucket[team.side][1] += won;
+      bucket.gameNo[gameNo]++;
+      if (team.side === "blue" && team.won) lb.blueWins++;
+
+      const order = pickOrder[team.id] ?? [];
+      team.players.forEach((player, roleIndex) => {
+        const champ = player.champ;
+        if (!champ || roleIndex > 4) return;
+        champions.add(champ);
+        const cell = (bucket.picks[champ] ??= emptyPick());
+        cell.g++;
+        cell.w += won;
+        cell.role[roleIndex]++;
+        cell.rw[roleIndex] += won;
+        cell.gameNo[gameNo]++;
+        if (team.side === "blue") cell.blue++;
+        const at = order.indexOf(champ);
+        if (at > -1 && at < 3) cell.p1++;
+        if (team.side === "blue" && champ === firstPick) cell.fp++;
+
+        const who = (bucket.players[player.name] ??= { role: [0, 0, 0, 0, 0], g: 0, champs: {} });
+        who.g++;
+        who.role[roleIndex]++;
+        const mine = (who.champs[champ] ??= [0, 0]);
+        mine[0]++;
+        mine[1] += won;
+
+        const lc = (lb.champs[champ] ??= emptyChamp());
+        lc.g++;
+        lc.w += won;
+        lc.role[roleIndex]++;
+      });
+
+      (bans[team.id] ?? []).forEach((champ, i) => {
+        const cell = (bucket.bans[champ] ??= emptyBan());
+        cell.n++;
+        cell.gameNo[gameNo]++;
+        if (team.side === "blue") cell.blue++;
+        if (i < 3) cell.p1++;
+        (lb.champs[champ] ??= emptyChamp()).bans++;
+      });
+      for (const champ of bans[opponent.id] ?? []) bucket.bansAgainst[champ] = (bucket.bansAgainst[champ] ?? 0) + 1;
+
+      const first = game.first ?? {};
+      if (Object.keys(first).length > 0) {
+        bucket.macro.n++;
+        for (const key of ["blood", "dragon", "tower", "herald", "baron"] as const) {
+          if (first[key] === team.id) bucket.macro[key]++;
+        }
+        bucket.macro.grubs += game.grubs?.[team.id] ?? 0;
+        bucket.macro.seconds += isoSeconds(game.duration);
+      }
+
+      const mine = team.players.map((p) => p.champ).filter((c): c is string => !!c);
+      for (let i = 0; i < mine.length; i++) {
+        for (let j = i + 1; j < mine.length; j++) {
+          const cell = (pairs[pairKey(mine[i], mine[j])] ??= [0, 0]);
+          cell[0]++;
+          cell[1] += won;
+        }
+      }
+    }
+
+    const [a, b] = game.teams;
+    for (const pa of a.players) {
+      for (const pb of b.players) {
+        if (!pa.champ || !pb.champ || pa.champ === pb.champ) continue;
+        const cell = (versus[pairKey(pa.champ, pb.champ)] ??= [0, 0]);
+        cell[0]++;
+        const first = pa.champ < pb.champ ? a : b;
+        if (first.won) cell[1]++;
+      }
+    }
+  }
+
+  const keep = (table: Record<string, [number, number]>) =>
+    Object.fromEntries(Object.entries(table).filter(([, v]) => v[0] >= minPair).sort(([x], [y]) => x.localeCompare(y)));
+  const dates = games.map((g) => g.date).sort();
+  return {
+    generated: options.generated ?? new Date().toISOString().slice(0, 10),
+    source: options.source ?? "",
+    games: games.length,
+    series: seriesIds.size,
+    from: dates[0] ?? "",
+    to: dates[dates.length - 1] ?? "",
+    events: [...events.values()].sort((x, y) => x.from.localeCompare(y.from)),
+    champions: [...champions].sort((x, y) => x.localeCompare(y)),
+    teams: [...teams.values()].sort((x, y) => x.name.localeCompare(y.name)),
+    league,
+    pairs: keep(pairs),
+    versus: keep(versus),
+  };
+}
