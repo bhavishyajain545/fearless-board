@@ -8,6 +8,7 @@ import { DraftBoard } from "./ui/DraftBoard";
 import { GameTabs } from "./ui/GameTabs";
 import { Intel } from "./ui/Intel";
 import { PrepSheet } from "./ui/PrepSheet";
+import { SidePlanner } from "./ui/SidePlanner";
 import { Suggestions } from "./ui/Suggestions";
 import { TopBar } from "./ui/TopBar";
 import { Tracker } from "./ui/Tracker";
@@ -79,7 +80,11 @@ export default function App() {
         <main className="no-print grid flex-1 grid-cols-1 gap-3 p-4 xl:min-h-0 xl:grid-cols-[330px_minmax(0,1fr)_350px] xl:grid-rows-1 xl:overflow-hidden xl:pb-2">
           <div className="order-2 flex min-h-0 flex-col xl:order-1 xl:h-full"><Intel /></div>
           <div className="order-1 flex min-h-0 flex-col xl:order-2 xl:h-full"><DraftBoard /></div>
-          <div className="order-3 flex min-h-0 flex-col gap-3 xl:h-full xl:overflow-y-auto xl:pr-1"><Suggestions /><Tracker /></div>
+          <div className="order-3 flex min-h-0 flex-col gap-3 xl:h-full xl:overflow-y-auto xl:pr-1">
+            {ctx.series.games[ctx.series.current].actions.every((action) => action === null) && <SidePlanner />}
+            <Suggestions />
+            <Tracker />
+          </div>
         </main>
         <footer className="no-print px-4 pb-2 text-[10.5px] leading-snug text-ink-500">
           {ctx.stats.games.toLocaleString()} professional games, {ctx.stats.from} to {ctx.stats.to}. Statistics aggregated from official GRID esports data provided for the Sky's The Limit 2026 hackathon; the app ships counts only, no match data.

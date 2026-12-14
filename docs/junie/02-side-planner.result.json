@@ -1,0 +1,42 @@
+{
+  "tool": "Junie CLI 26.12.1 (build 4289.5), headless mode, signed in with a JetBrains account",
+  "sessionId": "session-261214-223536-jlu3",
+  "taskName": "Implement the Fearless Side Choice Planner and Tests",
+  "startedUtc": "2026-12-14T17:05:30Z",
+  "endedUtc": "2026-12-14T17:16:29Z",
+  "baseCommit": "2d28c10",
+  "llmUsage": [
+    {
+      "model": "junie-lite/gpt-6-luna",
+      "calls": 71,
+      "cost": 0.0,
+      "inputTokens": 33760,
+      "cacheInputTokens": 969087,
+      "cacheCreateTokens": 90625,
+      "outputTokens": 22749
+    }
+  ],
+  "changedFiles": [
+    {
+      "path": "e2e/app.spec.ts",
+      "change": "modified"
+    },
+    {
+      "path": "src/App.tsx",
+      "change": "modified"
+    },
+    {
+      "path": "src/engine/side.ts",
+      "change": "created"
+    },
+    {
+      "path": "src/ui/SidePlanner.tsx",
+      "change": "created"
+    },
+    {
+      "path": "tests/side.test.ts",
+      "change": "created"
+    }
+  ],
+  "result": "Added a side-choice planner that compares scoped side records, Fearless availability, league contestation, and first-pick targets.\n\n### Changes\n- Added the pure `sidePlan` engine API and synthetic unit coverage for records, rankings, Fearless modes, and lean thresholds.\n- Added the pre-draft planner cards and contested-champion row to the right-hand column, with side-selection buttons.\n- Added the Playwright journey and prevented the planner panel from shrinking beneath neighboring content.\n\n### Verification\n- `npm test` \u2014 passed: 50 tests.\n- `npm run build`, `npx tsc --noEmit`, and `npx playwright test -g \"side\"` \u2014 passed; Playwright ran 3 tests.\n\n### Notes\n- The first browser run exposed a button overlap; fixed the panel sizing and confirmed the rerun passes."
+}

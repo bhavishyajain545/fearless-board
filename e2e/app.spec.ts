@@ -43,6 +43,15 @@ test("loads the real statistics with Cloud9 as the home team", async ({ page }) 
   expect(errors).toEqual([]);
 });
 
+test("side planner sets our side and disappears once the draft starts", async ({ page }) => {
+  await open(page);
+  await expect(page.getByTestId("side-planner")).toBeVisible();
+  await page.getByTestId("take-red").click();
+  await expect(page.getByTestId("our-side")).toHaveText("red side");
+  await free(page).first().click();
+  await expect(page.getByTestId("side-planner")).toHaveCount(0);
+});
+
 test("a full draft, then Fearless locks all ten picks in game 2", async ({ page }) => {
   await open(page);
   await expect(page.getByTestId("next-game")).toBeDisabled();
