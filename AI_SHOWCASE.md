@@ -1,6 +1,6 @@
 # AI-powered workflow story
 
-> **Status on 14 December 2026, stated plainly.** Everything in this repository so far was written by an AI coding agent (Claude Code, Anthropic's command-line agent) working from a short brief, with no JetBrains tool involved yet: the JetBrains licence codes that come with hackathon registration had not arrived when this was written. The section "JetBrains session" below is empty on purpose. It will be filled in with what was actually done in a JetBrains IDE with Junie or JetBrains Air, and nothing in this file should be read as a claim about JetBrains tools until it is.
+> **Status on 14 December 2026, stated plainly.** Everything in this repository so far was written by an AI coding agent (Claude Code, Anthropic's command-line agent) working from a short brief. **No JetBrains tool has contributed to it yet.** The licence codes that come with hackathon registration had not arrived (the welcome email says within 5 business days). One attempt was made with an IntelliJ IDEA 2025.3.4 already on the machine, run headless (`inspect.bat` on `src/`): its trial had ended, so only the spell checker ran, and its 41 findings were all library and CSS words ("lucide", "oklab", "tbody"). Nothing from that run changed the code and no `.idea` folder is committed. The section "JetBrains session" below is empty on purpose and nothing in this file should be read as a claim about JetBrains tools until it is filled in.
 
 ## Part 1: what the agent did, and where it had to change course
 
