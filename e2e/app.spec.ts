@@ -63,13 +63,39 @@ test("first selection can be swapped independently of map side and survives relo
   await expect(page.getByTestId("side-red")).toContainText("1st pick");
 });
 
-test("side planner sets our side and disappears once the draft starts", async ({ page }) => {
+test("First Selection planner sets side and draft position, fits the column, and disappears once the draft starts", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
   await open(page);
-  await expect(page.getByTestId("side-planner")).toBeVisible();
+  const planner = page.getByTestId("side-planner");
+  await expect(planner).toBeVisible();
+  await expect(planner).toContainText("First Selection for game 1");
+  for (const choice of ["blue", "red", "first", "second"]) await expect(page.getByTestId(`take-${choice}`)).toBeVisible();
+  await expect(page.getByTestId("first-pick")).toHaveText("you");
+  await expect(page.getByTestId("take-blue")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("take-first")).toHaveAttribute("aria-pressed", "true");
+
   await page.getByTestId("take-red").click();
   await expect(page.getByTestId("our-side")).toHaveText("red side");
+  await expect(page.getByTestId("first-pick")).toHaveText("you");
+  await expect(page.getByTestId("take-red")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("take-blue")).toHaveAttribute("aria-pressed", "false");
+
+  await page.getByTestId("take-second").click();
+  await expect(page.getByTestId("first-pick")).toHaveText("them");
+  await expect(page.getByTestId("our-side")).toHaveText("red side");
+  await expect(page.getByTestId("take-second")).toHaveAttribute("aria-pressed", "true");
+
+  // records stay on one line, so every row is only as tall as a single compact line of controls
+  for (const choice of ["blue", "red", "first", "second"]) {
+    const row = page.getByTestId(`option-${choice}`);
+    await expect(row.locator("b").first()).toBeVisible();
+    const box = (await row.boundingBox())!;
+    expect(box.height).toBeLessThan(60);
+  }
+  await expect(page.locator("[data-suggestion]").first()).toBeInViewport();
+
   await free(page).first().click();
-  await expect(page.getByTestId("side-planner")).toHaveCount(0);
+  await expect(planner).toHaveCount(0);
 });
 
 test("a full draft, then Fearless locks all ten picks in game 2", async ({ page }) => {

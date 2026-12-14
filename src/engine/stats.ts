@@ -68,7 +68,8 @@ export function eventsInScope(stats: Stats, scope: string, team?: TeamEntry, min
   });
   if (scope === "all") return mine;
   if (scope === "season") return mine.filter((e) => e.year === latestYear);
-  // recent
+  // recent: without a team (the league view) it is every event of the latest season
+  if (!team) return mine.filter((e) => e.year === latestYear);
   const newestFirst = [...mine].sort((a, b) => b.to.localeCompare(a.to));
   const out: EventInfo[] = [];
   let games = 0;

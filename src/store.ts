@@ -15,6 +15,7 @@ interface AppState {
   goTo: (game: number) => void;
   setSide: (side: Side) => void;
   setFirstPick: (side: Side) => void;
+  chooseSelection: (ourSide: Side, firstPick: Side) => void;
   setWinner: (winner: "us" | "them" | null) => void;
   nextGame: (side: Side) => void;
   removeLastGame: () => void;
@@ -73,6 +74,7 @@ export const useApp = create<AppState>()(
         goTo: (game) => change((s) => ({ ...s, current: Math.min(Math.max(game, 0), s.games.length - 1) })),
         setSide: (side) => change((s) => replaceGame(s, s.current, { ...s.games[s.current], ourSide: side })),
         setFirstPick: (side) => change((s) => replaceGame(s, s.current, { ...s.games[s.current], firstPick: side })),
+        chooseSelection: (ourSide, firstPick) => change((s) => replaceGame(s, s.current, { ...s.games[s.current], ourSide, firstPick })),
         setWinner: (winner) => change((s) => replaceGame(s, s.current, { ...s.games[s.current], winner })),
         nextGame: (side) => change((s) => addGame(s, side)),
         removeLastGame: () => change((s) => (s.games.length > 1 ? { ...s, games: s.games.slice(0, -1), current: Math.min(s.current, s.games.length - 2) } : s)),

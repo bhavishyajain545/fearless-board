@@ -243,6 +243,22 @@ describe("views", () => {
     expect(teamView(s, "A", "recent", "16.2")!.bucket.games).toBe(20);
   });
 
+  it("the league view's recent scope is the latest season, with and without a minimum patch", () => {
+    const old = gamesForPatches([{ patch: "16.1", count: 20, event: "Test League - Old 2025" }]);
+    const early = gamesForPatches([{ patch: "16.2", count: 6, event: "Test League - Spring 2026" }]).map((g, i) => ({ ...g, date: `2026-02-${String(i + 1).padStart(2, "0")}` }));
+    const late = gamesForPatches([{ patch: "16.3", count: 6, event: "Test League - Summer 2026" }]).map((g, i) => ({ ...g, date: `2026-06-${String(i + 1).padStart(2, "0")}` }));
+    const s = aggregate([...old, ...early, ...late], { minPairGames: 1 });
+
+    // 12 games in 2 events is below the 30-game target, but the 2025 event is not in the latest season anyway
+    expect(eventsInScope(s, "recent").map((e) => e.name)).toEqual(eventsInScope(s, "season").map((e) => e.name));
+    expect(eventsInScope(s, "recent")).toHaveLength(2);
+    expect(leagueView(s, "recent")).toEqual(leagueView(s, "season"));
+    expect(leagueView(s, "recent").games).toBe(12);
+    expect(leagueView(s, "recent", "16.3")).toEqual(leagueView(s, "season", "16.3"));
+    expect(leagueView(s, "recent", "16.3").games).toBe(6);
+    expect(leagueView(s, "recent", "17.1")).toEqual(leagueView(s, "season", "17.1"));
+  });
+
   it("derives roles, line-up and depth chart", () => {
     const roles = roleTable(stats);
     expect(mainRole(roles.Atlas)).toBe("top");

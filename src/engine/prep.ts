@@ -139,4 +139,3 @@ export function prepMarkdown(p: PrepSheet, fearless: string): string {
   if (p.notes.trim()) push("## Coach notes", "", p.notes.trim(), "");
   return lines.join("\n");
 }
-

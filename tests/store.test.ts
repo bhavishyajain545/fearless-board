@@ -37,6 +37,13 @@ describe("saved series compatibility", () => {
     expect(useApp.getState().series?.games[0].firstPick).toBe("red");
   });
 
+  it("chooses side and first pick together as one undo-free change of the current game", () => {
+    useApp.getState().start("A", "B");
+    useApp.getState().chooseSelection("red", "blue");
+
+    expect(useApp.getState().series?.games[0]).toMatchObject({ ourSide: "red", firstPick: "blue" });
+  });
+
   it("updates the minimum patch through the patch action", () => {
     useApp.getState().start("A", "B");
     useApp.getState().patch({ minPatch: "16.17" });
