@@ -47,7 +47,7 @@ An "experimental draft lean" (a win estimate from champion records) is in the ap
 
 ## Run it
 
-Needs Node 20 or newer.
+Needs Node 22 or newer.
 
 ```
 npm install
