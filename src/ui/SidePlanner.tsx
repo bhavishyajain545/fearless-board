@@ -34,7 +34,7 @@ export function SidePlanner() {
                   </div>
                 </div>
                 <div>
-                  <div className="label mb-1">{option.side === "blue" ? "Your blue first picks" : "Their blue first picks"}</div>
+                  <div className="label mb-1">{option.side === "blue" ? "Your picks if drafting first" : "Their first picks when drafting first"}</div>
                   {option.firstPicks.length ? (
                     <ul className="flex flex-col gap-1">
                       {option.firstPicks.map((pick) => (

@@ -27,6 +27,9 @@ export function mergeBuckets(buckets: TeamBucket[]): TeamBucket {
     out.wins += b.wins;
     add(out.blue, b.blue);
     add(out.red, b.red);
+    add(out.first, b.first);
+    add(out.second, b.second);
+    for (const key of Object.keys(out.sideOrder) as (keyof TeamBucket["sideOrder"])[]) add(out.sideOrder[key], b.sideOrder[key]);
     add(out.gameNo, b.gameNo);
     for (const [champ, cell] of Object.entries(b.picks)) {
       const t = (out.picks[champ] ??= { g: 0, w: 0, role: [0, 0, 0, 0, 0], rw: [0, 0, 0, 0, 0], gameNo: [0, 0, 0, 0, 0], blue: 0, p1: 0, fp: 0 });

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Search } from "lucide-react";
 import { toast } from "sonner";
-import { DRAFT_ORDER, canTake, nextStep, poolOwnerAt, unavailable } from "../engine/draft";
+import { canTake, nextStep, poolOwnerAt, stepsOf, unavailable } from "../engine/draft";
 import { rolesOf } from "../engine/stats";
 import type { Role } from "../engine/types";
 import { ROLES, ROLE_LABEL } from "../engine/types";
@@ -65,7 +65,7 @@ export function ChampionGrid() {
 
   const firstFree = tiles.find((t) => t.free);
   const exact = ctx.stats.champions.some((c) => c.toLowerCase() === query.trim().toLowerCase());
-  const step = done ? null : DRAFT_ORDER[stepIndex];
+  const step = done ? null : stepsOf(game)[stepIndex];
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="champion-grid">

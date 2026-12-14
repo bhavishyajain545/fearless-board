@@ -14,6 +14,7 @@ interface AppState {
   undo: () => void;
   goTo: (game: number) => void;
   setSide: (side: Side) => void;
+  setFirstPick: (side: Side) => void;
   setWinner: (winner: "us" | "them" | null) => void;
   nextGame: (side: Side) => void;
   removeLastGame: () => void;
@@ -31,7 +32,8 @@ export function validateSeries(x: unknown): SeriesState {
     s && typeof s === "object" && typeof s.ourTeamId === "string" && typeof s.oppTeamId === "string" &&
     [1, 3, 5].includes(s.bestOf) && ["hard", "soft", "off"].includes(s.fearless) && Array.isArray(s.games) && s.games.length >= 1 &&
     s.games.length <= s.bestOf &&
-    s.games.every((g) => g && (g.ourSide === "blue" || g.ourSide === "red") && Array.isArray(g.actions) && g.actions.length === STEPS &&
+    s.games.every((g) => g && (g.ourSide === "blue" || g.ourSide === "red") &&
+      (g.firstPick === undefined || g.firstPick === "blue" || g.firstPick === "red") && Array.isArray(g.actions) && g.actions.length === STEPS &&
       g.actions.every((a) => a === null || typeof a === "string"));
   if (!ok) throw new Error("This file is not a Fearless Board series.");
   return {
@@ -39,7 +41,7 @@ export function validateSeries(x: unknown): SeriesState {
     scope: typeof s.scope === "string" ? s.scope : "recent",
     notes: typeof s.notes === "string" ? s.notes : "",
     current: Math.min(Math.max(Number(s.current) || 0, 0), s.games.length - 1),
-    games: s.games.map((g) => ({ ourSide: g.ourSide, actions: g.actions.slice(), winner: g.winner === "us" || g.winner === "them" ? g.winner : null, notes: typeof g.notes === "string" ? g.notes : "" })),
+    games: s.games.map((g) => ({ ourSide: g.ourSide, firstPick: g.firstPick ?? "blue", actions: g.actions.slice(), winner: g.winner === "us" || g.winner === "them" ? g.winner : null, notes: typeof g.notes === "string" ? g.notes : "" })),
   };
 }
 
@@ -68,10 +70,11 @@ export const useApp = create<AppState>()(
         undo: () => change(undo),
         goTo: (game) => change((s) => ({ ...s, current: Math.min(Math.max(game, 0), s.games.length - 1) })),
         setSide: (side) => change((s) => replaceGame(s, s.current, { ...s.games[s.current], ourSide: side })),
+        setFirstPick: (side) => change((s) => replaceGame(s, s.current, { ...s.games[s.current], firstPick: side })),
         setWinner: (winner) => change((s) => replaceGame(s, s.current, { ...s.games[s.current], winner })),
         nextGame: (side) => change((s) => addGame(s, side)),
         removeLastGame: () => change((s) => (s.games.length > 1 ? { ...s, games: s.games.slice(0, -1), current: Math.min(s.current, s.games.length - 2) } : s)),
-        clearGame: () => change((s) => replaceGame(s, s.current, { ...newGame(s.games[s.current].ourSide) })),
+        clearGame: () => change((s) => replaceGame(s, s.current, { ...newGame(s.games[s.current].ourSide, s.games[s.current].firstPick ?? "blue") })),
         resetSeries: () => change((s) => ({ ...newSeries(s.ourTeamId, s.oppTeamId, s.bestOf, s.fearless, s.scope) })),
         load: (series) => set({ series }),
         addChampion: (name) => {

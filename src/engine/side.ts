@@ -47,7 +47,7 @@ export function sidePlan(ctx: Context): SidePlan {
     .slice(0, 3)
     .map(({ champ, role, games, note }) => ({ champ, role, games, note }));
 
-  const blueGames = ctx.them.bucket.blue[0];
+  const firstPickGames = ctx.them.bucket.first[0];
   const redFirstPicks = Object.entries(ctx.them.bucket.picks)
     .filter(([champ, cell]) => isFree(planCtx, champ, "them") && (cell.fp > 0 || cell.g >= 3))
     .map(([champ, cell]) => ({
@@ -55,7 +55,7 @@ export function sidePlan(ctx: Context): SidePlan {
       role: mainRole(cell.role),
       games: cell.g,
       note: cell.fp > 0
-        ? `first-picked ${cell.fp} of ${blueGames} blue games`
+        ? `first-picked ${cell.fp} of ${firstPickGames} games with first pick`
         : `${cell.g} games, never first-picked`,
       firstPicks: cell.fp,
     }))

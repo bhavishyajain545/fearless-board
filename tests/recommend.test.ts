@@ -132,6 +132,12 @@ describe("suggest", () => {
     const red = replaceGame(s, 0, { ...s.games[0], ourSide: "red" });
     expect(suggest(ctxOf(red))).toMatchObject({ actor: "them", type: "ban" });
   });
+
+  it("suggests our ban when our red-side team drafts first", () => {
+    const series = newSeries("A", "B", 5, "hard", "all");
+    const redFirst = replaceGame(series, 0, { ...series.games[0], ourSide: "red", firstPick: "red" });
+    expect(suggest(ctxOf(redFirst))).toMatchObject({ actor: "us", type: "ban" });
+  });
 });
 
 describe("draft lean", () => {
@@ -168,12 +174,16 @@ describe("prep sheet", () => {
     expect(prep.banPlan.map((b) => b.champ)).not.toContain("Hex");
     expect(prep.log).toHaveLength(1);
     expect(prep.log[0].ourPicks).toEqual(["Atlas", "Dagger", "Glyph", "Javelin", "Mantle"]);
+    expect(prep.log[0].firstPickTeam).toBe("us");
+    expect(prep.firstPickGames).toBe(ctx.them.bucket.first[0]);
     const md = prepMarkdown(prep, "Hard Fearless");
     expect(md).toContain("# Draft prep: Alpha vs Beta");
     expect(md).toContain("## Ban plan for game 2");
     expect(md).toContain("~~Hex~~ (G1)");
     expect(md).toContain("Play through bot.");
     expect(md).toContain("First dragon");
+    expect(md).toContain("Their first picks when drafting first");
+    expect(md).toContain("we had first pick");
   });
 
   it("works before anything is drafted", () => {

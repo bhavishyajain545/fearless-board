@@ -11,15 +11,19 @@ export function game(opts: {
   series: string; game: number; date?: string; event?: string;
   blue: { id: string; name: string; picks: string[]; bans?: string[]; won: boolean };
   red: { id: string; name: string; picks: string[]; bans?: string[] };
+  firstPick?: Side;
   first?: RawGame["first"];
 }): RawGame {
   const { blue, red } = opts;
-  const order: [Side, "ban" | "pick"][] = [
+  const blueFirstOrder: [Side, "ban" | "pick"][] = [
     ["blue", "ban"], ["red", "ban"], ["blue", "ban"], ["red", "ban"], ["blue", "ban"], ["red", "ban"],
     ["blue", "pick"], ["red", "pick"], ["red", "pick"], ["blue", "pick"], ["blue", "pick"], ["red", "pick"],
     ["red", "ban"], ["blue", "ban"], ["red", "ban"], ["blue", "ban"],
     ["red", "pick"], ["blue", "pick"], ["blue", "pick"], ["red", "pick"],
   ];
+  const order = opts.firstPick === "red"
+    ? blueFirstOrder.map(([side, type]): [Side, "ban" | "pick"] => [side === "blue" ? "red" : "blue", type])
+    : blueFirstOrder;
   const queue = { "blue-ban": [...(blue.bans ?? [])], "red-ban": [...(red.bans ?? [])], "blue-pick": [...blue.picks], "red-pick": [...red.picks] };
   const draft: RawGame["draft"] = [];
   order.forEach(([side, type], i) => {

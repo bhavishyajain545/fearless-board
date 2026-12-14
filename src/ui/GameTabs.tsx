@@ -1,12 +1,12 @@
 import { AlertTriangle, ArrowLeftRight, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { conflicts, isComplete, seriesOver } from "../engine/draft";
+import { conflicts, firstPickTeam, isComplete, other, seriesOver } from "../engine/draft";
 import { useApp } from "../store";
 import { useCtx } from "./useCtx";
 
 export function GameTabs() {
   const ctx = useCtx();
-  const { goTo, nextGame, setSide, removeLastGame } = useApp();
+  const { goTo, nextGame, setSide, setFirstPick, removeLastGame } = useApp();
   const { series } = ctx;
   const game = series.games[series.current];
   const last = series.games[series.games.length - 1];
@@ -43,6 +43,12 @@ export function GameTabs() {
           <b style={{ color: game.ourSide === "blue" ? "var(--color-blue-side)" : "var(--color-red-side)" }} data-testid="our-side">{game.ourSide} side</b>
           <button className="btn !py-1.5" data-testid="swap-side"
             onClick={() => { if (!started || window.confirm("Swap sides? The picks and bans stay in their slots and change owner.")) setSide(game.ourSide === "blue" ? "red" : "blue"); }}>
+            <ArrowLeftRight size={14} /> Swap
+          </button>
+          <span>First pick:</span>
+          <b data-testid="first-pick">{firstPickTeam(game) === "us" ? "you" : "them"}</b>
+          <button className="btn !py-1.5" data-testid="swap-first-pick"
+            onClick={() => { if (!started || window.confirm("Swap first pick? The picks and bans stay in their slots and change owner.")) setFirstPick(other(game.firstPick ?? "blue")); }}>
             <ArrowLeftRight size={14} /> Swap
           </button>
         </div>

@@ -25,7 +25,9 @@ export interface DraftStep {
 export interface GameState {
   /** Which side OUR team drafts on in this game. */
   ourSide: Side;
-  /** Champion name per step of DRAFT_ORDER; null = not done yet. */
+  /** Map side of the team that bans and picks first. */
+  firstPick: Side;
+  /** Champion name per step of this game's draft order; null = not done yet. */
   actions: (string | null)[];
   winner: "us" | "them" | null;
   notes: string;
@@ -59,7 +61,7 @@ export interface PickCell {
   blue: number;
   /** picked in the first pick phase (first three picks of the team) */
   p1: number;
-  /** taken as blue's first pick */
+  /** taken as this team's first pick when drafting first */
   fp: number;
 }
 
@@ -95,6 +97,9 @@ export interface TeamBucket {
   wins: number;
   blue: GW;
   red: GW;
+  first: GW;
+  second: GW;
+  sideOrder: { blueFirst: GW; blueSecond: GW; redFirst: GW; redSecond: GW };
   gameNo: number[];
   picks: Record<string, PickCell>;
   bans: Record<string, BanCell>;

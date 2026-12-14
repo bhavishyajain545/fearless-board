@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DRAFT_ORDER, addGame, burnedFor, canTake, conflicts, lockIn, newSeries, nextStep, picksOf, bansOf, replaceGame, score, seriesOver, unavailable, undo, actorAt } from "../src/engine/draft";
-import type { SeriesState } from "../src/engine/types";
+import { addGame, burnedFor, canTake, conflicts, draftOrder, firstPickTeam, lockIn, newGame, newSeries, nextStep, picksOf, bansOf, replaceGame, score, seriesOver, stepsOf, unavailable, undo, actorAt } from "../src/engine/draft";
+import type { GameState, SeriesState } from "../src/engine/types";
 
 const names = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => `${prefix}${i}`);
 
@@ -9,14 +9,32 @@ function fill(series: SeriesState, champs: string[]): SeriesState {
 }
 
 describe("draft order", () => {
-  it("is the 20-step tournament draft", () => {
-    expect(DRAFT_ORDER).toHaveLength(20);
-    expect(DRAFT_ORDER.map((s) => `${s.side[0]}${s.type[0]}`).join(" ")).toBe("bb rb bb rb bb rb bp rp rp bp bp rp rb bb rb bb rp bp bp rp");
-    expect(DRAFT_ORDER.filter((s) => s.type === "pick").map((s) => s.label)).toEqual(["B1", "R1", "R2", "B2", "B3", "R3", "R4", "B4", "B5", "R5"]);
+  it("keeps the existing blue-first tournament order", () => {
+    const order = draftOrder("blue");
+    expect(order).toHaveLength(20);
+    expect(order.map((s) => `${s.side[0]}${s.type[0]}`).join(" ")).toBe("bb rb bb rb bb rb bp rp rp bp bp rp rb bb rb bb rp bp bp rp");
+    expect(order.filter((s) => s.type === "pick").map((s) => s.label)).toEqual(["B1", "R1", "R2", "B2", "B3", "R3", "R4", "B4", "B5", "R5"]);
     for (const side of ["blue", "red"] as const) {
-      expect(DRAFT_ORDER.filter((s) => s.side === side && s.type === "ban")).toHaveLength(5);
-      expect(DRAFT_ORDER.filter((s) => s.side === side && s.type === "pick")).toHaveLength(5);
+      expect(order.filter((s) => s.side === side && s.type === "ban")).toHaveLength(5);
+      expect(order.filter((s) => s.side === side && s.type === "pick")).toHaveLength(5);
     }
+  });
+
+  it("builds a matching red-first order while keeping labels attached to map sides", () => {
+    const order = draftOrder("red");
+    expect(order.map((s) => `${s.side[0]}${s.type[0]}`).join(" ")).toBe("rb bb rb bb rb bb rp bp bp rp rp bp bb rb bb rb bp rp rp bp");
+    expect(order.filter((s) => s.type === "pick").map((s) => s.label)).toEqual(["R1", "B1", "B2", "R2", "R3", "B3", "B4", "R4", "R5", "B5"]);
+    expect(order.filter((s) => s.type === "ban").map((s) => s.label)).toEqual(["R ban 1", "B ban 1", "R ban 2", "B ban 2", "R ban 3", "B ban 3", "B ban 4", "R ban 4", "B ban 5", "R ban 5"]);
+    expect(order.find((s) => s.type === "pick")?.label).toBe("R1");
+    for (const side of ["blue", "red"] as const) {
+      expect(order.filter((s) => s.side === side && s.type === "ban")).toHaveLength(5);
+      expect(order.filter((s) => s.side === side && s.type === "pick")).toHaveLength(5);
+    }
+  });
+
+  it("uses blue-first order for older games without firstPick", () => {
+    const oldGame = { ...newGame(), firstPick: undefined } as unknown as GameState;
+    expect(stepsOf(oldGame)).toEqual(draftOrder("blue"));
   });
 });
 
@@ -43,18 +61,31 @@ describe("a single game", () => {
     expect(bansOf(s.games[0], "red")).toHaveLength(5);
   });
 
-  it("knows who acts, whichever side we are on", () => {
-    const s = newSeries("A", "B");
-    expect(actorAt(s.games[0], 0)).toBe("us");
-    expect(actorAt({ ...s.games[0], ourSide: "red" }, 0)).toBe("them");
+  it("knows who acts for every map-side and first-pick combination", () => {
+    for (const ourSide of ["blue", "red"] as const) {
+      for (const firstPick of ["blue", "red"] as const) {
+        const game = newGame(ourSide, firstPick);
+        expect(actorAt(game, 0)).toBe(ourSide === firstPick ? "us" : "them");
+        expect(firstPickTeam(game)).toBe(ourSide === firstPick ? "us" : "them");
+      }
+    }
+  });
+
+  it("reads picks and bans by map side when red drafts first", () => {
+    const game = newGame("blue", "red");
+    game.actions = names("c", 20);
+    const order = draftOrder("red");
+    expect(picksOf(game, "red")).toEqual(order.filter((s) => s.side === "red" && s.type === "pick").map((s) => game.actions[s.index]));
+    expect(bansOf(game, "blue")).toEqual(order.filter((s) => s.side === "blue" && s.type === "ban").map((s) => game.actions[s.index]));
   });
 });
 
 describe("Fearless across a series", () => {
   const g1 = names("g1-", 20);
-  const g1Picks = DRAFT_ORDER.filter((s) => s.type === "pick").map((s) => g1[s.index]);
-  const g1Bans = DRAFT_ORDER.filter((s) => s.type === "ban").map((s) => g1[s.index]);
-  const twoGames = (mode: SeriesState["fearless"]) => addGame({ ...fill(newSeries("A", "B", 5, mode), g1) }, "red");
+  const blueOrder = draftOrder("blue");
+  const g1Picks = blueOrder.filter((s) => s.type === "pick").map((s) => g1[s.index]);
+  const g1Bans = blueOrder.filter((s) => s.type === "ban").map((s) => g1[s.index]);
+  const twoGames = (mode: SeriesState["fearless"], firstPick: "blue" | "red" = "blue") => addGame({ ...fill(newSeries("A", "B", 5, mode), g1) }, "red", firstPick);
 
   it("hard: all ten picks are gone for both teams, bans are not", () => {
     const s = twoGames("hard");
@@ -100,11 +131,31 @@ describe("Fearless across a series", () => {
     let s = twoGames("hard");
     s = fill(s, names("g2-", 20));
     const game1 = { ...s.games[0], actions: s.games[0].actions.slice() };
-    const pickStep = DRAFT_ORDER.find((x) => x.type === "pick")!.index;
+    const pickStep = draftOrder("blue").find((x) => x.type === "pick")!.index;
     game1.actions[pickStep] = s.games[1].actions[pickStep]; // game 1 now picks what game 2 picks
     const issues = conflicts(replaceGame(s, 0, game1));
     expect(issues).toHaveLength(1);
     expect(issues[0]).toMatch(/Game 2: g2-6 .* already picked in game 1/);
+  });
+
+  it("keeps Fearless, availability and conflicts correct when the current draft is red-first", () => {
+    const firstOrder = draftOrder("red");
+    const firstActions = names("rf1-", 20);
+    const initial = newGame("blue", "red");
+    const first = fill(replaceGame(newSeries("A", "B", 5, "hard"), 0, initial), firstActions);
+    const second = addGame(first, "red", "red");
+    const theirs = picksOf(first.games[0], "red");
+    const ours = picksOf(first.games[0], "blue");
+    expect(canTake(second, 1, theirs[0])).toBe(false);
+    expect(unavailable(second, 1, theirs[0], "them")).toMatchObject({ reason: "fearless" });
+    expect(canTake({ ...second, fearless: "soft" }, 1, theirs[0])).toBe(false);
+    expect(canTake({ ...second, fearless: "soft" }, 1, ours[0])).toBe(true);
+
+    const secondFilled = fill(second, names("rf2-", 20));
+    const changed = { ...secondFilled.games[0], actions: secondFilled.games[0].actions.slice() };
+    const pickStep = firstOrder.find((step) => step.type === "pick")!.index;
+    changed.actions[pickStep] = secondFilled.games[1].actions[pickStep];
+    expect(conflicts(replaceGame(secondFilled, 0, changed))).toHaveLength(1);
   });
 });
 

@@ -1,0 +1,106 @@
+{
+  "tool": "Junie CLI 26.12.1 (build 4289.5), headless mode, signed in with a JetBrains account",
+  "sessionId": "session-261214-225255-1jyc",
+  "taskName": "Support 2026 First Selection Draft Order",
+  "startedUtc": "2026-12-14T17:22:48Z",
+  "endedUtc": "2026-12-14T17:42:31Z",
+  "baseCommit": "aa43fad",
+  "llmUsage": [
+    {
+      "model": "junie-lite/gpt-6-luna",
+      "calls": 135,
+      "cost": 0.0,
+      "inputTokens": 56352,
+      "cacheInputTokens": 3941695,
+      "cacheCreateTokens": 277630,
+      "outputTokens": 46491
+    }
+  ],
+  "changedFiles": [
+    {
+      "path": "e2e/app.spec.ts",
+      "change": "modified"
+    },
+    {
+      "path": "src/engine/aggregate.ts",
+      "change": "modified"
+    },
+    {
+      "path": "src/engine/draft.ts",
+      "change": "modified"
+    },
+    {
+      "path": "src/engine/prep.ts",
+      "change": "modified"
+    },
+    {
+      "path": "src/engine/recommend.ts",
+      "change": "modified"
+    },
+    {
+      "path": "src/engine/side.ts",
+      "change": "modified"
+    },
+    {
+      "path": "src/engine/stats.ts",
+      "change": "modified"
+    },
+    {
+      "path": "src/engine/types.ts",
+      "change": "modified"
+    },
+    {
+      "path": "src/store.ts",
+      "change": "modified"
+    },
+    {
+      "path": "src/ui/ChampionGrid.tsx",
+      "change": "modified"
+    },
+    {
+      "path": "src/ui/DraftBoard.tsx",
+      "change": "modified"
+    },
+    {
+      "path": "src/ui/GameTabs.tsx",
+      "change": "modified"
+    },
+    {
+      "path": "src/ui/Intel.tsx",
+      "change": "modified"
+    },
+    {
+      "path": "src/ui/PrepSheet.tsx",
+      "change": "modified"
+    },
+    {
+      "path": "src/ui/SidePlanner.tsx",
+      "change": "modified"
+    },
+    {
+      "path": "tests/draft.test.ts",
+      "change": "modified"
+    },
+    {
+      "path": "tests/fixtures.ts",
+      "change": "modified"
+    },
+    {
+      "path": "tests/recommend.test.ts",
+      "change": "modified"
+    },
+    {
+      "path": "tests/side.test.ts",
+      "change": "modified"
+    },
+    {
+      "path": "tests/stats.test.ts",
+      "change": "modified"
+    },
+    {
+      "path": "tests/store.test.ts",
+      "change": "created"
+    }
+  ],
+  "result": "Implemented 2026 First Selection: draft order now follows first-pick side independently of map side, with blue-first compatibility for legacy saves.\n\n### Changes\n- Updated draft engine, recommendations, UI controls/board, and prep sheets to use each game\u2019s order.\n- Added first/second and side/order statistics; regenerated `public/data/stats.json` using the required aggregation command.\n- Added red-first unit, store, statistics, and E2E coverage.\n\n### Verification\n- `npm test`: 60 passed; `npm run build`: passed; `npm run e2e`: 18 passed.\n- `npm run data:stats`: completed for 1,697 games.\n\n### Notes\n- `git diff --check` reports one trailing blank line in `src/engine/prep.ts`; it also reported expected LF-to-CRLF warnings."
+}

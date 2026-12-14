@@ -25,6 +25,8 @@ export function Intel() {
           <span><b className="text-white">{them.wins}-{them.games - them.wins}</b> ({pct(rate(them.wins, them.games))})</span>
           <span className="text-blue-side">Blue {them.blue[1]}-{them.blue[0] - them.blue[1]}</span>
           <span className="text-red-side">Red {them.red[1]}-{them.red[0] - them.red[1]}</span>
+          <span>First pick {them.first[1]}-{them.first[0] - them.first[1]}</span>
+          <span>Second pick {them.second[1]}-{them.second[0] - them.second[1]}</span>
         </div>
         <div className="mt-1 text-[11px] text-ink-400" title={ctx.them.events.map((e) => e.name).join("\n")}>
           From {ctx.them.events.length} event{ctx.them.events.length === 1 ? "" : "s"}: {ctx.them.events.map((e) => e.name.replace(/^.* - /, "")).join(", ")}
@@ -70,7 +72,7 @@ export function Intel() {
           <div className="flex flex-col gap-4 text-[12px]">
             <List title="They ban" hint={`of ${them.games} games`} rows={prep.theirBans.map((b) => ({ champ: b.champ, n: b.n, note: `${b.p1} first phase` }))} max={them.games} />
             <List title="Banned against them" hint="what other teams respect" rows={prep.bansAgainst.map((b) => ({ champ: b.champ, n: b.n, note: pct(rate(b.n, them.games)) }))} max={them.games} />
-            <List title="Their first pick on blue" hint={`of ${prep.blueGames} blue games`} rows={prep.firstPicks.map((b) => ({ champ: b.champ, n: b.n, note: pct(rate(b.n, prep.blueGames)) }))} max={prep.blueGames} />
+            <List title="Their first pick when drafting first" hint={`of ${prep.firstPickGames} such games`} rows={prep.firstPicks.map((b) => ({ champ: b.champ, n: b.n, note: pct(rate(b.n, prep.firstPickGames)) }))} max={prep.firstPickGames} />
           </div>
         )}
         {tab === "Series shift" && (

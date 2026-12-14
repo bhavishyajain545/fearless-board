@@ -41,7 +41,7 @@ describe("side planner", () => {
       { champ: "Nook", role: "support", games: 6, note: "4-2 for you" },
     ]);
     expect(plan.options[1].firstPicks).toEqual([
-      { champ: "Cinder", role: "top", games: 6, note: "first-picked 6 of 6 blue games" },
+      { champ: "Cinder", role: "top", games: 6, note: "first-picked 6 of 6 games with first pick" },
       { champ: "Boulder", role: "top", games: 6, note: "6 games, never first-picked" },
       { champ: "Ember", role: "jungle", games: 6, note: "6 games, never first-picked" },
     ]);

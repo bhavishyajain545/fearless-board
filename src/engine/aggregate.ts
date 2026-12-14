@@ -4,7 +4,8 @@ export const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, 
 
 export function emptyBucket(): TeamBucket {
   return {
-    games: 0, wins: 0, blue: [0, 0], red: [0, 0], gameNo: [0, 0, 0, 0, 0],
+    games: 0, wins: 0, blue: [0, 0], red: [0, 0], first: [0, 0], second: [0, 0],
+    sideOrder: { blueFirst: [0, 0], blueSecond: [0, 0], redFirst: [0, 0], redSecond: [0, 0] }, gameNo: [0, 0, 0, 0, 0],
     picks: {}, bans: {}, bansAgainst: {}, players: {},
     macro: { blood: 0, dragon: 0, tower: 0, herald: 0, baron: 0, grubs: 0, seconds: 0, n: 0 },
   };
@@ -63,15 +64,17 @@ export function aggregate(games: RawGame[], options: AggregateOptions = {}): Sta
     lb.games++;
     const gameNo = Math.min(Math.max(game.game, 1), 5) - 1;
 
+    const orderedDraft = [...game.draft].sort((a, b) => Number(a.n) - Number(b.n));
+    const firstAction = orderedDraft[0];
+    const firstDraftTeam = firstAction && game.teams.some((team) => team.id === firstAction.team) ? firstAction.team : null;
+    const firstPickedChamp = orderedDraft.find((action) => action.type === "pick")?.champ ?? null;
     const bans: Record<string, string[]> = {};
     const pickOrder: Record<string, string[]> = {};
-    let firstPick: string | null = null;
-    for (const action of game.draft) {
+    for (const action of orderedDraft) {
       champions.add(action.champ);
       if (action.type === "ban") (bans[action.team] ??= []).push(action.champ);
       else {
         (pickOrder[action.team] ??= []).push(action.champ);
-        firstPick ??= action.champ;
       }
     }
 
@@ -94,6 +97,15 @@ export function aggregate(games: RawGame[], options: AggregateOptions = {}): Sta
       bucket[team.side][0]++;
       bucket[team.side][1] += won;
       bucket.gameNo[gameNo]++;
+      if (firstDraftTeam) {
+        const draftingFirst = team.id === firstDraftTeam;
+        const record = draftingFirst ? bucket.first : bucket.second;
+        record[0]++;
+        record[1] += won;
+        const sideOrder = `${team.side}${draftingFirst ? "First" : "Second"}` as keyof TeamBucket["sideOrder"];
+        bucket.sideOrder[sideOrder][0]++;
+        bucket.sideOrder[sideOrder][1] += won;
+      }
       if (team.side === "blue" && team.won) lb.blueWins++;
 
       const order = pickOrder[team.id] ?? [];
@@ -110,7 +122,7 @@ export function aggregate(games: RawGame[], options: AggregateOptions = {}): Sta
         if (team.side === "blue") cell.blue++;
         const at = order.indexOf(champ);
         if (at > -1 && at < 3) cell.p1++;
-        if (team.side === "blue" && champ === firstPick) cell.fp++;
+        if (team.id === firstDraftTeam && champ === firstPickedChamp) cell.fp++;
 
         const who = (bucket.players[player.name] ??= { role: [0, 0, 0, 0, 0], g: 0, champs: {} });
         who.g++;

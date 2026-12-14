@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { Check, Eraser, Undo2 } from "lucide-react";
 import { useEffect } from "react";
-import { DRAFT_ORDER, actorAt, isComplete, nextStep, picksOf } from "../engine/draft";
+import { actorAt, isComplete, nextStep, picksOf, stepsOf } from "../engine/draft";
 import { assignRoles, draftLean } from "../engine/recommend";
 import type { Side } from "../engine/types";
 import { useApp } from "../store";
@@ -13,11 +13,12 @@ function SideColumn({ side }: { side: Side }) {
   const ctx = useCtx();
   const game = ctx.series.games[ctx.series.current];
   const current = nextStep(game);
+  const order = stepsOf(game);
   const ours = game.ourSide === side;
   const team = ours ? ctx.us : ctx.them;
   const color = side === "blue" ? "var(--color-blue-side)" : "var(--color-red-side)";
-  const bans = DRAFT_ORDER.filter((s) => s.side === side && s.type === "ban");
-  const picks = DRAFT_ORDER.filter((s) => s.side === side && s.type === "pick");
+  const bans = order.filter((s) => s.side === side && s.type === "ban");
+  const picks = order.filter((s) => s.side === side && s.type === "pick");
   const roles = assignRoles(picksOf(game, side), ctx.roles);
   let filled = -1;
   return (
@@ -25,6 +26,7 @@ function SideColumn({ side }: { side: Side }) {
       <div className="rounded-xl border px-3 py-2" style={{ borderColor: color, background: `color-mix(in oklab, ${color} 12%, transparent)` }}>
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-bold tracking-widest uppercase" style={{ color }}>{side} side</span>
+          {(game.firstPick ?? "blue") === side && <span className="rounded bg-gold/20 px-1.5 py-0.5 text-[10px] font-bold text-gold">1st pick</span>}
           <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${ours ? "bg-gold text-ink-950" : "bg-ink-700 text-ink-300"}`}>{ours ? "YOU" : "OPPONENT"}</span>
         </div>
         <div className="truncate text-sm font-semibold text-white" title={team.name}>{team.name}</div>
@@ -37,7 +39,7 @@ function SideColumn({ side }: { side: Side }) {
             return (
               <div key={s.index} title={champ ? `${s.label}: ${champ}` : s.label} data-step={s.index}
                 className={`flex h-[38px] w-[38px] items-center justify-center rounded-[10px] border bg-ink-900 ${current === s.index ? "now" : "border-ink-700"}`}>
-                {champ ? <span className="relative"><ChampIcon name={champ} size={34} muted /><span className="absolute inset-0 flex items-center justify-center text-[18px] font-black text-red-side/90">⁄</span></span> : <span className="text-[10px] text-ink-500">{s.index < 6 ? "" : "II"}</span>}
+                {champ ? <span className="relative"><ChampIcon name={champ} size={34} muted /><span className="absolute inset-0 flex items-center justify-center text-[18px] font-black text-red-side/90">⁄</span></span> : <span className="text-[10px] text-ink-500">{s.phase === 2 ? "II" : ""}</span>}
               </div>
             );
           })}
@@ -103,7 +105,7 @@ export function DraftBoard() {
   const game = ctx.series.games[ctx.series.current];
   const stepIndex = nextStep(game);
   const complete = isComplete(game);
-  const step = complete ? null : DRAFT_ORDER[stepIndex];
+  const step = complete ? null : stepsOf(game)[stepIndex];
   const actor = complete ? null : actorAt(game, stepIndex);
   const started = game.actions.some((a) => a !== null);
 

@@ -16,6 +16,11 @@ describe("aggregate", () => {
     expect(b.red[0]).toBe(6);
     expect(b.wins).toBe(6 + 4); // all six game 1s, and the game 2s Beta did not win
     expect(b.gameNo).toEqual([6, 6, 0, 0, 0]);
+    expect(b.first).toEqual([6, 6]);
+    expect(b.second).toEqual([6, 4]);
+    expect(b.sideOrder).toEqual({ blueFirst: [6, 6], blueSecond: [0, 0], redFirst: [0, 0], redSecond: [6, 4] });
+    expect(b.first[0] + b.second[0]).toBe(b.games);
+    expect(Object.values(b.sideOrder).reduce((sum, record) => sum + record[0], 0)).toBe(b.games);
   });
 
   it("records picks with role, game number, phase and first pick", () => {
@@ -24,6 +29,35 @@ describe("aggregate", () => {
     const hex = Object.values(A.events)[0].picks.Hex;
     expect(hex.role).toEqual([0, 0, 6, 0, 0]);
     expect(hex.fp).toBe(0);
+  });
+
+  it("counts a red-side first pick for the red team, independent of map side", () => {
+    const raw = game({
+      series: "red-first", game: 1, firstPick: "red",
+      blue: { id: "A", name: "Alpha", picks: ["Atlas", "Dagger", "Glyph", "Javelin", "Mantle"], won: false },
+      red: { id: "B", name: "Beta", picks: ["Boulder", "Ember", "Hex", "Kite", "Nook"] },
+    });
+    const redFirst = { ...raw, draft: [...raw.draft].reverse() };
+    const result = aggregate([redFirst], { minPairGames: 1 });
+    const alpha = result.teams.find((team) => team.id === "A")!.events["test-league-split-1-2026"];
+    const beta = result.teams.find((team) => team.id === "B")!.events["test-league-split-1-2026"];
+    expect(beta.picks.Boulder.fp).toBe(1);
+    expect(alpha.picks.Atlas.fp).toBe(0);
+    expect(beta.first).toEqual([1, 1]);
+    expect(alpha.second).toEqual([1, 0]);
+    expect(beta.sideOrder.redFirst).toEqual([1, 1]);
+    expect(alpha.sideOrder.blueSecond).toEqual([1, 0]);
+  });
+
+  it("does not assign first/second records to games without draft actions", () => {
+    const noDraft = { ...sampleGames()[0], draft: [] };
+    const result = aggregate([noDraft], { minPairGames: 1 });
+    for (const team of result.teams) {
+      const bucket = Object.values(team.events)[0];
+      expect(bucket.first).toEqual([0, 0]);
+      expect(bucket.second).toEqual([0, 0]);
+      expect(Object.values(bucket.sideOrder).reduce((sum, record) => sum + record[0], 0)).toBe(0);
+    }
   });
 
   it("records bans made and bans faced", () => {

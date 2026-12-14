@@ -94,8 +94,8 @@ export function PrepSheet({ onClose }: { onClose: () => void }) {
               <p>{prep.bansAgainst.map((b) => `${b.champ} ${b.n}`).join(", ") || "Nothing on record."}</p>
             </section>
             <section className="print-avoid">
-              <h3 className="text-[15px] font-bold text-white">Their blue-side first picks</h3>
-              <p>{prep.firstPicks.map((b) => `${b.champ} ${b.n}`).join(", ") || "Nothing on record."} <span className="text-ink-400">({prep.blueGames} blue games)</span></p>
+              <h3 className="text-[15px] font-bold text-white">Their first picks when drafting first</h3>
+              <p>{prep.firstPicks.map((b) => `${b.champ} ${b.n}`).join(", ") || "Nothing on record."} <span className="text-ink-400">({prep.firstPickGames} games)</span></p>
             </section>
             <section className="print-avoid">
               <h3 className="text-[15px] font-bold text-white">What changes in games 3 to 5</h3>
@@ -117,7 +117,7 @@ export function PrepSheet({ onClose }: { onClose: () => void }) {
               <h3 className="text-[15px] font-bold text-white">Series so far</h3>
               {prep.log.map((g) => (
                 <div key={g.game} className="mt-1.5 border-t border-ink-700 pt-1.5">
-                  <b className="text-white">Game {g.game}</b> <span className="text-ink-400">({g.result}, we were {g.ourSide})</span>
+                  <b className="text-white">Game {g.game}</b> <span className="text-ink-400">({g.result}, we were {g.ourSide}, {g.firstPickTeam === "us" ? "we" : "they"} had first pick)</span>
                   <div>Our picks: {g.ourPicks.join(", ") || "-"} · bans: {g.ourBans.join(", ") || "-"}</div>
                   <div>Their picks: {g.theirPicks.join(", ") || "-"} · bans: {g.theirBans.join(", ") || "-"}</div>
                 </div>

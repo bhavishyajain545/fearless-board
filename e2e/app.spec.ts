@@ -43,6 +43,26 @@ test("loads the real statistics with Cloud9 as the home team", async ({ page }) 
   expect(errors).toEqual([]);
 });
 
+test("first selection can be swapped independently of map side and survives reload", async ({ page }) => {
+  await open(page);
+  await expect(page.getByTestId("step-label")).toContainText("Your ban");
+  await page.getByTestId("swap-first-pick").click();
+  await expect(page.getByTestId("step-label")).toContainText("Their ban");
+  await expect(page.getByTestId("first-pick")).toHaveText("them");
+  await page.reload();
+  await expect(page.getByTestId("first-pick")).toHaveText("them");
+  await expect(page.getByTestId("step-label")).toContainText("Their ban");
+
+  const drafted: string[] = [];
+  for (let i = 0; i < 20; i++) {
+    const tile = free(page).first();
+    drafted.push((await tile.getAttribute("data-champ"))!);
+    await tile.click();
+  }
+  await expect(page.getByTestId("side-red").locator('[data-step="6"]')).toContainText(drafted[6]);
+  await expect(page.getByTestId("side-red")).toContainText("1st pick");
+});
+
 test("side planner sets our side and disappears once the draft starts", async ({ page }) => {
   await open(page);
   await expect(page.getByTestId("side-planner")).toBeVisible();

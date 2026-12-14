@@ -8,9 +8,10 @@ const PATTERN: [Side, "ban" | "pick"][] = [
   ["red", "pick"], ["blue", "pick"], ["blue", "pick"], ["red", "pick"],
 ];
 
-export const DRAFT_ORDER: DraftStep[] = (() => {
+function buildOrder(firstPick: Side): DraftStep[] {
   const count: Record<string, number> = {};
-  return PATTERN.map(([side, type], index) => {
+  const pattern = firstPick === "blue" ? PATTERN : PATTERN.map(([side, type]) => [side === "blue" ? "red" : "blue", type] as [Side, "ban" | "pick"]);
+  return pattern.map(([side, type], index) => {
     const key = `${side}-${type}`;
     count[key] = (count[key] ?? 0) + 1;
     const letter = side === "blue" ? "B" : "R";
@@ -22,12 +23,23 @@ export const DRAFT_ORDER: DraftStep[] = (() => {
       phase: index < 12 ? 1 : 2,
     };
   });
-})();
+}
 
-export const STEPS = DRAFT_ORDER.length;
+const ORDERS: Record<Side, DraftStep[]> = { blue: buildOrder("blue"), red: buildOrder("red") };
 
-export function newGame(ourSide: Side = "blue"): GameState {
-  return { ourSide, actions: Array(STEPS).fill(null), winner: null, notes: "" };
+export function draftOrder(firstPick: Side): DraftStep[] {
+  return ORDERS[firstPick];
+}
+
+/** Use the saved game's order, treating pre-2026 games without firstPick as blue-first. */
+export function stepsOf(game: GameState): DraftStep[] {
+  return draftOrder(game.firstPick ?? "blue");
+}
+
+export const STEPS = PATTERN.length;
+
+export function newGame(ourSide: Side = "blue", firstPick: Side = "blue"): GameState {
+  return { ourSide, firstPick, actions: Array(STEPS).fill(null), winner: null, notes: "" };
 }
 
 export function newSeries(ourTeamId: string, oppTeamId: string, bestOf: 1 | 3 | 5 = 5, fearless: FearlessMode = "hard", scope = "recent"): SeriesState {
@@ -44,18 +56,22 @@ export function isComplete(game: GameState): boolean {
 }
 
 export function picksOf(game: GameState, side: Side): string[] {
-  return DRAFT_ORDER.filter((s) => s.side === side && s.type === "pick").map((s) => game.actions[s.index]).filter((c): c is string => !!c);
+  return stepsOf(game).filter((s) => s.side === side && s.type === "pick").map((s) => game.actions[s.index]).filter((c): c is string => !!c);
 }
 
 export function bansOf(game: GameState, side: Side): string[] {
-  return DRAFT_ORDER.filter((s) => s.side === side && s.type === "ban").map((s) => game.actions[s.index]).filter((c): c is string => !!c);
+  return stepsOf(game).filter((s) => s.side === side && s.type === "ban").map((s) => game.actions[s.index]).filter((c): c is string => !!c);
 }
 
 export const other = (side: Side): Side => (side === "blue" ? "red" : "blue");
 
 /** Which team ("us" / "them") acts at a step of this game. */
 export function actorAt(game: GameState, step: number): "us" | "them" {
-  return DRAFT_ORDER[step].side === game.ourSide ? "us" : "them";
+  return stepsOf(game)[step].side === game.ourSide ? "us" : "them";
+}
+
+export function firstPickTeam(game: GameState): "us" | "them" {
+  return (game.firstPick ?? "blue") === game.ourSide ? "us" : "them";
 }
 
 export interface Burned {
@@ -68,7 +84,7 @@ export interface Burned {
 export function burnedBefore(series: SeriesState, upTo: number): Burned[] {
   const out: Burned[] = [];
   series.games.slice(0, upTo).forEach((game, index) => {
-    for (const step of DRAFT_ORDER) {
+    for (const step of stepsOf(game)) {
       const champ = game.actions[step.index];
       if (step.type === "pick" && champ) out.push({ champ, game: index + 1, by: step.side === game.ourSide ? "us" : "them" });
     }
@@ -86,7 +102,7 @@ export type Unavailable =
  */
 export function unavailable(series: SeriesState, gameIndex: number, champ: string, forTeam: "us" | "them"): Unavailable | null {
   const game = series.games[gameIndex];
-  for (const step of DRAFT_ORDER) {
+  for (const step of stepsOf(game)) {
     if (game.actions[step.index] === champ) return { reason: step.type === "pick" ? "picked" : "banned", side: step.side };
   }
   if (series.fearless === "off") return null;
@@ -104,7 +120,7 @@ export function unavailable(series: SeriesState, gameIndex: number, champ: strin
  */
 export function poolOwnerAt(game: GameState, step: number): "us" | "them" {
   const actor = actorAt(game, step);
-  if (DRAFT_ORDER[step].type === "pick") return actor;
+  if (stepsOf(game)[step].type === "pick") return actor;
   return actor === "us" ? "them" : "us";
 }
 
@@ -163,10 +179,10 @@ export function seriesOver(series: SeriesState): boolean {
 }
 
 /** Adds the next game (if the series allows it) and makes it current. */
-export function addGame(series: SeriesState, ourSide: Side): SeriesState {
+export function addGame(series: SeriesState, ourSide: Side, firstPick: Side = "blue"): SeriesState {
   if (series.games.length >= series.bestOf) throw new Error(`A best-of-${series.bestOf} has at most ${series.bestOf} games.`);
   if (seriesOver(series)) throw new Error("The series is already decided.");
-  return { ...series, games: [...series.games, newGame(ourSide)], current: series.games.length };
+  return { ...series, games: [...series.games, newGame(ourSide, firstPick)], current: series.games.length };
 }
 
 /**
@@ -178,7 +194,7 @@ export function conflicts(series: SeriesState): string[] {
   if (series.fearless === "off") return out;
   series.games.forEach((game, index) => {
     const burned = burnedBefore(series, index);
-    for (const step of DRAFT_ORDER) {
+    for (const step of stepsOf(game)) {
       const champ = game.actions[step.index];
       if (!champ || step.type !== "pick") continue;
       const team = step.side === game.ourSide ? "us" : "them";
@@ -186,7 +202,7 @@ export function conflicts(series: SeriesState): string[] {
       if (hit) out.push(`Game ${index + 1}: ${champ} (${step.label}) was already picked in game ${hit.game}.`);
     }
     const seen = new Map<string, string>();
-    for (const step of DRAFT_ORDER) {
+    for (const step of stepsOf(game)) {
       const champ = game.actions[step.index];
       if (!champ) continue;
       if (seen.has(champ)) out.push(`Game ${index + 1}: ${champ} appears twice (${seen.get(champ)} and ${step.label}).`);

@@ -1,4 +1,4 @@
-import { DRAFT_ORDER, actorAt, burnedFor, nextStep, picksOf, seriesOver, unavailable } from "./draft";
+import { actorAt, burnedFor, nextStep, picksOf, seriesOver, stepsOf, unavailable } from "./draft";
 import { pairKey } from "./aggregate";
 import type { LeagueView, TeamView } from "./stats";
 import { lineup, pct, rate, shrunk } from "./stats";
@@ -281,7 +281,7 @@ export function predictOpponent(ctx: Context, limit = 6): Suggestion[] {
   const game = ctx.series.games[ctx.series.current];
   const stepIndex = nextStep(game);
   if (stepIndex === -1) return [];
-  const step = DRAFT_ORDER[stepIndex];
+  const step = stepsOf(game)[stepIndex];
   const them = ctx.them.bucket;
   if (step.type === "pick") {
     return likelyPicks(ctx, "them").slice(0, limit).map((l) => ({
@@ -315,7 +315,7 @@ export function suggest(ctx: Context): { actor: "us" | "them"; type: "ban" | "pi
   const game = ctx.series.games[ctx.series.current];
   const stepIndex = nextStep(game);
   if (stepIndex === -1) return null;
-  const step = DRAFT_ORDER[stepIndex];
+  const step = stepsOf(game)[stepIndex];
   const actor = actorAt(game, stepIndex);
   const items = actor === "them" ? predictOpponent(ctx) : step.type === "ban" ? suggestBans(ctx) : suggestPicks(ctx);
   return { actor, type: step.type, label: step.label, items };

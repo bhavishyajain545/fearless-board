@@ -1,4 +1,4 @@
-import { DRAFT_ORDER, bansOf, burnedBefore, newGame, picksOf, score } from "./draft";
+import { bansOf, burnedBefore, firstPickTeam, newGame, picksOf, score } from "./draft";
 import type { Context, Suggestion } from "./recommend";
 import { suggestBans } from "./recommend";
 import { depthChart, lineup, pct, rate } from "./stats";
@@ -15,12 +15,12 @@ export interface PrepSheet {
   theirBans: { champ: string; n: number; p1: number }[];
   bansAgainst: { champ: string; n: number }[];
   firstPicks: { champ: string; n: number }[];
-  blueGames: number;
+  firstPickGames: number;
   shift: { champ: string; early: number; late: number; earlyGames: number; lateGames: number }[];
   banPlan: Suggestion[];
   nextGame: number;
   macro: { label: string; value: string }[];
-  log: { game: number; ourSide: Side; ourBans: string[]; ourPicks: string[]; theirBans: string[]; theirPicks: string[]; result: string }[];
+  log: { game: number; ourSide: Side; firstPickTeam: "us" | "them"; ourBans: string[]; ourPicks: string[]; theirBans: string[]; theirPicks: string[]; result: string }[];
   burned: { champ: string; game: number; by: "us" | "them" }[];
   notes: string;
   scoreline: string;
@@ -75,6 +75,7 @@ export function buildPrep(ctx: Context, today = new Date().toISOString().slice(0
       return {
         game: i + 1,
         ourSide: game.ourSide,
+        firstPickTeam: firstPickTeam(game),
         ourBans: bansOf(game, game.ourSide),
         ourPicks: picksOf(game, game.ourSide),
         theirBans: bansOf(game, theirSide),
@@ -93,7 +94,7 @@ export function buildPrep(ctx: Context, today = new Date().toISOString().slice(0
     theirBans: Object.entries(them.bans).map(([champ, b]) => ({ champ, n: b.n, p1: b.p1 })).sort((a, b) => b.n - a.n).slice(0, 8),
     bansAgainst: Object.entries(them.bansAgainst).map(([champ, n]) => ({ champ, n })).sort((a, b) => b.n - a.n).slice(0, 8),
     firstPicks: Object.entries(them.picks).filter(([, c]) => c.fp > 0).map(([champ, c]) => ({ champ, n: c.fp })).sort((a, b) => b.n - a.n).slice(0, 5),
-    blueGames: them.blue[0],
+    firstPickGames: them.first[0],
     shift,
     banPlan: suggestBans(plan, 6),
     nextGame: plan.series.current + 1,
@@ -117,7 +118,7 @@ export function prepMarkdown(p: PrepSheet, fearless: string): string {
   }
   push("", "## Their bans", "", p.theirBans.map((b) => `${b.champ} ${b.n} (${b.p1} in first phase)`).join(", ") || "none", "");
   push("## Banned against them", "", p.bansAgainst.map((b) => `${b.champ} ${b.n}`).join(", ") || "none", "");
-  if (p.firstPicks.length) push(`## Their blue-side first picks (${p.blueGames} blue games)`, "", p.firstPicks.map((b) => `${b.champ} ${b.n}`).join(", "), "");
+  push(`## Their first picks when drafting first (${p.firstPickGames} games)`, "", p.firstPicks.map((b) => `${b.champ} ${b.n}`).join(", ") || "none", "");
   if (p.shift.length) {
     push("## What changes in games 3 to 5", "");
     for (const s of p.shift) push(`- ${s.champ}: ${s.late} of ${s.lateGames} late games (${pct(rate(s.late, s.lateGames))}) vs ${s.early} of ${s.earlyGames} early games (${pct(rate(s.early, s.earlyGames))})`);
@@ -131,7 +132,7 @@ export function prepMarkdown(p: PrepSheet, fearless: string): string {
   if (p.log.length) {
     push("## Series so far", "");
     for (const g of p.log) {
-      push(`### Game ${g.game} (${g.result}, we were ${g.ourSide})`, "", `- Our bans: ${g.ourBans.join(", ") || "-"}`, `- Our picks: ${g.ourPicks.join(", ") || "-"}`, `- Their bans: ${g.theirBans.join(", ") || "-"}`, `- Their picks: ${g.theirPicks.join(", ") || "-"}`, "");
+      push(`### Game ${g.game} (${g.result}, we were ${g.ourSide}, ${g.firstPickTeam === "us" ? "we" : "they"} had first pick)`, "", `- Our bans: ${g.ourBans.join(", ") || "-"}`, `- Our picks: ${g.ourPicks.join(", ") || "-"}`, `- Their bans: ${g.theirBans.join(", ") || "-"}`, `- Their picks: ${g.theirPicks.join(", ") || "-"}`, "");
     }
   }
   if (p.burned.length) push("## Burned by Fearless", "", p.burned.map((b) => `${b.champ} (G${b.game}, ${b.by === "us" ? "us" : "them"})`).join(", "), "");
@@ -139,4 +140,3 @@ export function prepMarkdown(p: PrepSheet, fearless: string): string {
   return lines.join("\n");
 }
 
-export const DRAFT_STEPS = DRAFT_ORDER;
