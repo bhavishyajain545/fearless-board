@@ -43,7 +43,7 @@ export function newGame(ourSide: Side = "blue", firstPick: Side = "blue"): GameS
 }
 
 export function newSeries(ourTeamId: string, oppTeamId: string, bestOf: 1 | 3 | 5 = 5, fearless: FearlessMode = "hard", scope = "recent"): SeriesState {
-  return { ourTeamId, oppTeamId, bestOf, fearless, scope, games: [newGame("blue")], current: 0, notes: "" };
+  return { ourTeamId, oppTeamId, bestOf, fearless, scope, minPatch: null, games: [newGame("blue")], current: 0, notes: "" };
 }
 
 /** Index of the next empty step, or -1 when the draft is complete. */

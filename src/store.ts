@@ -9,7 +9,7 @@ interface AppState {
   extraChampions: string[];
   showLean: boolean;
   start: (ourTeamId: string, oppTeamId: string) => void;
-  patch: (change: Partial<Pick<SeriesState, "ourTeamId" | "oppTeamId" | "bestOf" | "fearless" | "scope" | "notes">>) => void;
+  patch: (change: Partial<Pick<SeriesState, "ourTeamId" | "oppTeamId" | "bestOf" | "fearless" | "scope" | "minPatch" | "notes">>) => void;
   lock: (champ: string) => void;
   undo: () => void;
   goTo: (game: number) => void;
@@ -32,6 +32,7 @@ export function validateSeries(x: unknown): SeriesState {
     s && typeof s === "object" && typeof s.ourTeamId === "string" && typeof s.oppTeamId === "string" &&
     [1, 3, 5].includes(s.bestOf) && ["hard", "soft", "off"].includes(s.fearless) && Array.isArray(s.games) && s.games.length >= 1 &&
     s.games.length <= s.bestOf &&
+    (s.minPatch === undefined || s.minPatch === null || typeof s.minPatch === "string") &&
     s.games.every((g) => g && (g.ourSide === "blue" || g.ourSide === "red") &&
       (g.firstPick === undefined || g.firstPick === "blue" || g.firstPick === "red") && Array.isArray(g.actions) && g.actions.length === STEPS &&
       g.actions.every((a) => a === null || typeof a === "string"));
@@ -39,6 +40,7 @@ export function validateSeries(x: unknown): SeriesState {
   return {
     ourTeamId: s.ourTeamId, oppTeamId: s.oppTeamId, bestOf: s.bestOf, fearless: s.fearless,
     scope: typeof s.scope === "string" ? s.scope : "recent",
+    minPatch: typeof s.minPatch === "string" ? s.minPatch : null,
     notes: typeof s.notes === "string" ? s.notes : "",
     current: Math.min(Math.max(Number(s.current) || 0, 0), s.games.length - 1),
     games: s.games.map((g) => ({ ourSide: g.ourSide, firstPick: g.firstPick ?? "blue", actions: g.actions.slice(), winner: g.winner === "us" || g.winner === "them" ? g.winner : null, notes: typeof g.notes === "string" ? g.notes : "" })),
@@ -84,6 +86,16 @@ export const useApp = create<AppState>()(
         toggleLean: () => set({ showLean: !get().showLean }),
       };
     },
-    { name: "fearless-board-v1", version: 1 },
+    {
+      name: "fearless-board-v1",
+      version: 2,
+      migrate: (persistedState, version) => {
+        const persisted = persistedState as AppState;
+        if (version < 2 && persisted.series) {
+          return { ...persisted, series: { ...persisted.series, minPatch: persisted.series.minPatch ?? null } };
+        }
+        return persisted;
+      },
+    },
   ),
 );

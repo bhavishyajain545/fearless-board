@@ -39,6 +39,7 @@ export interface SeriesState {
   bestOf: 1 | 3 | 5;
   fearless: FearlessMode;
   scope: string;
+  minPatch: string | null;
   games: GameState[];
   current: number;
   notes: string;
@@ -108,13 +109,15 @@ export interface TeamBucket {
   macro: Macro;
 }
 
+export type PatchRange<T> = { from: string; to: string; bucket: T };
+
 export interface TeamEntry {
   id: string;
   name: string;
   leagues: string[];
   lastSeen: string;
-  /** event id -> bucket */
-  events: Record<string, TeamBucket>;
+  /** event id -> privacy-preserving patch ranges */
+  events: Record<string, PatchRange<TeamBucket>[]>;
 }
 
 export interface ChampCell {
@@ -138,6 +141,7 @@ export interface EventInfo {
   from: string;
   to: string;
   games: number;
+  patches: string[];
 }
 
 export interface Stats {
@@ -149,9 +153,10 @@ export interface Stats {
   to: string;
   events: EventInfo[];
   champions: string[];
+  patches: string[];
   teams: TeamEntry[];
-  /** event id -> league-wide champion numbers */
-  league: Record<string, LeagueBucket>;
+  /** event id -> privacy-preserving league-wide patch ranges */
+  league: Record<string, PatchRange<LeagueBucket>[]>;
   /** "A|B" (A < B alphabetically, same team) -> [games, wins] */
   pairs: Record<string, GW>;
   /** "A|B" (A < B alphabetically, opposite teams) -> [games, wins of A] */

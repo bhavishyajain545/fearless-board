@@ -1,5 +1,5 @@
-import { emptyBucket } from "./aggregate";
-import type { ChampCell, EventInfo, GW, Role, Stats, TeamBucket, TeamEntry } from "./types";
+import { comparePatch, emptyBucket } from "./aggregate";
+import type { ChampCell, EventInfo, GW, PatchRange, Role, Stats, TeamBucket, TeamEntry } from "./types";
 import { ROLES } from "./types";
 
 export interface Scope {
@@ -56,22 +56,49 @@ export function mergeBuckets(buckets: TeamBucket[]): TeamBucket {
   return out;
 }
 
-export function eventsInScope(stats: Stats, scope: string, team?: TeamEntry): EventInfo[] {
+function rangesInScope<T>(ranges: PatchRange<T>[], minPatch?: string | null) {
+  return ranges.filter((range) => minPatch == null || comparePatch(range.from, minPatch) >= 0);
+}
+
+export function eventsInScope(stats: Stats, scope: string, team?: TeamEntry, minPatch?: string | null): EventInfo[] {
   const latestYear = Math.max(...stats.events.map((e) => e.year));
-  const mine = team ? stats.events.filter((e) => team.events[e.id]) : stats.events;
+  const mine = stats.events.filter((event) => {
+    if (team) return rangesInScope(team.events[event.id] ?? [], minPatch).length > 0;
+    return rangesInScope(stats.league[event.id] ?? [], minPatch).length > 0;
+  });
   if (scope === "all") return mine;
   if (scope === "season") return mine.filter((e) => e.year === latestYear);
   // recent
-  if (!team) return stats.events.filter((e) => e.year === latestYear);
   const newestFirst = [...mine].sort((a, b) => b.to.localeCompare(a.to));
   const out: EventInfo[] = [];
   let games = 0;
   for (const event of newestFirst) {
     out.push(event);
-    games += team.events[event.id].games;
+    const passingGames = team
+      ? rangesInScope(team.events[event.id] ?? [], minPatch).reduce((sum, range) => sum + range.bucket.games, 0)
+      : rangesInScope(stats.league[event.id] ?? [], minPatch).reduce((sum, range) => sum + range.bucket.games, 0);
+    games += passingGames;
     if (games >= RECENT_MIN_GAMES) break;
   }
   return out;
+}
+
+export function patchStartsInScope(stats: Stats, scope: string, teamIds: string[]): string[] {
+  const starts = new Set<string>();
+  for (const teamId of teamIds) {
+    const team = stats.teams.find((entry) => entry.id === teamId);
+    if (!team) continue;
+    for (const event of eventsInScope(stats, scope, team)) {
+      for (const range of team.events[event.id] ?? []) starts.add(range.from);
+    }
+  }
+  return [...starts].sort((a, b) => comparePatch(b, a));
+}
+
+function patchBounds(ranges: { from: string; to: string }[]): [string, string] | null {
+  if (!ranges.length) return null;
+  const ordered = [...ranges].sort((a, b) => comparePatch(a.from, b.from));
+  return [ordered[0].from, ordered.reduce((latest, range) => comparePatch(range.to, latest) > 0 ? range.to : latest, ordered[0].to)];
 }
 
 export interface TeamView {
@@ -79,13 +106,15 @@ export interface TeamView {
   name: string;
   bucket: TeamBucket;
   events: EventInfo[];
+  patches: [string, string] | null;
 }
 
-export function teamView(stats: Stats, teamId: string, scope: string): TeamView | null {
+export function teamView(stats: Stats, teamId: string, scope: string, minPatch?: string | null): TeamView | null {
   const team = stats.teams.find((t) => t.id === teamId);
   if (!team) return null;
-  const events = eventsInScope(stats, scope, team);
-  return { id: team.id, name: team.name, events, bucket: mergeBuckets(events.map((e) => team.events[e.id])) };
+  const events = eventsInScope(stats, scope, team, minPatch);
+  const ranges = events.flatMap((event) => rangesInScope(team.events[event.id] ?? [], minPatch));
+  return { id: team.id, name: team.name, events, bucket: mergeBuckets(ranges.map((range) => range.bucket)), patches: patchBounds(ranges) };
 }
 
 export interface LeagueView {
@@ -93,14 +122,14 @@ export interface LeagueView {
   blueWins: number;
   champs: Record<string, ChampCell>;
   events: EventInfo[];
+  patches: [string, string] | null;
 }
 
-export function leagueView(stats: Stats, scope: string): LeagueView {
-  const events = eventsInScope(stats, scope);
-  const out: LeagueView = { games: 0, blueWins: 0, champs: {}, events };
-  for (const event of events) {
-    const b = stats.league[event.id];
-    if (!b) continue;
+export function leagueView(stats: Stats, scope: string, minPatch?: string | null): LeagueView {
+  const events = eventsInScope(stats, scope, undefined, minPatch);
+  const ranges = events.flatMap((event) => rangesInScope(stats.league[event.id] ?? [], minPatch));
+  const out: LeagueView = { games: 0, blueWins: 0, champs: {}, events, patches: patchBounds(ranges) };
+  for (const { bucket: b } of ranges) {
     out.games += b.games;
     out.blueWins += b.blueWins;
     for (const [champ, cell] of Object.entries(b.champs)) {
@@ -115,8 +144,10 @@ export function leagueView(stats: Stats, scope: string): LeagueView {
 /** Role shares over the whole data set (roles change slowly, and more games means fewer gaps). */
 export function roleTable(stats: Stats): Record<string, number[]> {
   const total: Record<string, number[]> = {};
-  for (const bucket of Object.values(stats.league)) {
-    for (const [champ, cell] of Object.entries(bucket.champs)) add((total[champ] ??= [0, 0, 0, 0, 0]), cell.role);
+  for (const ranges of Object.values(stats.league)) {
+    for (const { bucket } of ranges) {
+      for (const [champ, cell] of Object.entries(bucket.champs)) add((total[champ] ??= [0, 0, 0, 0, 0]), cell.role);
+    }
   }
   const out: Record<string, number[]> = {};
   for (const [champ, counts] of Object.entries(total)) {

@@ -1,4 +1,21 @@
-import type { BanCell, ChampCell, EventInfo, LeagueBucket, PickCell, RawGame, Stats, TeamBucket, TeamEntry } from "./types";
+import type { BanCell, ChampCell, EventInfo, LeagueBucket, PatchRange, PickCell, RawGame, Stats, TeamBucket, TeamEntry } from "./types";
+
+export const MIN_BUCKET_GAMES = 5;
+
+export function comparePatch(a: string, b: string): number {
+  if (a === b) return 0;
+  if (a === "unknown") return -1;
+  if (b === "unknown") return 1;
+  const left = a.split(".").map(Number);
+  const right = b.split(".").map(Number);
+  if (left.every(Number.isFinite) && right.every(Number.isFinite)) {
+    for (let i = 0; i < Math.min(left.length, right.length); i++) {
+      if (left[i] !== right[i]) return left[i] - right[i];
+    }
+    return left.length - right.length;
+  }
+  return a.localeCompare(b, undefined, { numeric: true });
+}
 
 export const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
@@ -14,6 +31,77 @@ export function emptyBucket(): TeamBucket {
 const emptyPick = (): PickCell => ({ g: 0, w: 0, role: [0, 0, 0, 0, 0], rw: [0, 0, 0, 0, 0], gameNo: [0, 0, 0, 0, 0], blue: 0, p1: 0, fp: 0 });
 const emptyBan = (): BanCell => ({ n: 0, gameNo: [0, 0, 0, 0, 0], blue: 0, p1: 0 });
 const emptyChamp = (): ChampCell => ({ g: 0, w: 0, bans: 0, role: [0, 0, 0, 0, 0] });
+
+function add(target: number[], source: number[]) {
+  for (let i = 0; i < source.length; i++) target[i] = (target[i] ?? 0) + source[i];
+}
+
+function mergeTeamBucket(target: TeamBucket, source: TeamBucket) {
+  target.games += source.games;
+  target.wins += source.wins;
+  add(target.blue, source.blue); add(target.red, source.red); add(target.first, source.first); add(target.second, source.second);
+  for (const key of Object.keys(target.sideOrder) as (keyof TeamBucket["sideOrder"])[]) add(target.sideOrder[key], source.sideOrder[key]);
+  add(target.gameNo, source.gameNo);
+  for (const [champ, cell] of Object.entries(source.picks)) {
+    const merged = (target.picks[champ] ??= emptyPick());
+    merged.g += cell.g; merged.w += cell.w; merged.blue += cell.blue; merged.p1 += cell.p1; merged.fp += cell.fp;
+    add(merged.role, cell.role); add(merged.rw, cell.rw); add(merged.gameNo, cell.gameNo);
+  }
+  for (const [champ, cell] of Object.entries(source.bans)) {
+    const merged = (target.bans[champ] ??= emptyBan());
+    merged.n += cell.n; merged.blue += cell.blue; merged.p1 += cell.p1;
+    add(merged.gameNo, cell.gameNo);
+  }
+  for (const [champ, n] of Object.entries(source.bansAgainst)) target.bansAgainst[champ] = (target.bansAgainst[champ] ?? 0) + n;
+  for (const [name, cell] of Object.entries(source.players)) {
+    const merged = (target.players[name] ??= { role: [0, 0, 0, 0, 0], g: 0, champs: {} });
+    merged.g += cell.g; add(merged.role, cell.role);
+    for (const [champ, gw] of Object.entries(cell.champs)) {
+      const current = (merged.champs[champ] ??= [0, 0]);
+      current[0] += gw[0]; current[1] += gw[1];
+    }
+  }
+  for (const key of Object.keys(target.macro) as (keyof TeamBucket["macro"])[]) target.macro[key] += source.macro[key];
+}
+
+function mergeLeagueBucket(target: LeagueBucket, source: LeagueBucket) {
+  target.games += source.games;
+  target.blueWins += source.blueWins;
+  for (const [champ, cell] of Object.entries(source.champs)) {
+    const merged = (target.champs[champ] ??= emptyChamp());
+    merged.g += cell.g; merged.w += cell.w; merged.bans += cell.bans;
+    add(merged.role, cell.role);
+  }
+}
+
+function patchRanges<T extends { games: number }>(
+  buckets: Map<string, T>,
+  empty: () => T,
+  merge: (target: T, source: T) => void,
+): PatchRange<T>[] {
+  const ranges: PatchRange<T>[] = [];
+  let current: T | null = null;
+  let from = "";
+  let to = "";
+  for (const [patch, bucket] of [...buckets.entries()].sort(([a], [b]) => comparePatch(a, b))) {
+    if (!current) {
+      current = empty();
+      from = patch;
+    }
+    merge(current, bucket);
+    to = patch;
+    if (current.games >= MIN_BUCKET_GAMES) {
+      ranges.push({ from, to, bucket: current });
+      current = null;
+    }
+  }
+  if (current && ranges.length) {
+    const tail = ranges[ranges.length - 1];
+    merge(tail.bucket, current);
+    tail.to = to;
+  }
+  return ranges;
+}
 
 /** "PT28M59.998S" -> seconds */
 export function isoSeconds(text: string | null | undefined): number {
@@ -40,7 +128,10 @@ export function aggregate(games: RawGame[], options: AggregateOptions = {}): Sta
   const minPair = options.minPairGames ?? 4;
   const events = new Map<string, EventInfo>();
   const teams = new Map<string, TeamEntry>();
-  const league: Record<string, LeagueBucket> = {};
+  const teamPatchBuckets = new Map<string, Record<string, Map<string, TeamBucket>>>();
+  const leaguePatchBuckets: Record<string, Map<string, LeagueBucket>> = {};
+  const eventPatches = new Map<string, Set<string>>();
+  const allPatches = new Set<string>();
   const pairs: Record<string, [number, number]> = {};
   const versus: Record<string, [number, number]> = {};
   const champions = new Set<string>();
@@ -49,18 +140,31 @@ export function aggregate(games: RawGame[], options: AggregateOptions = {}): Sta
   for (const game of games) {
     if (game.teams.length !== 2) continue;
     seriesIds.add(`${game.series}/${game.session}`);
+    const patch = game.patch?.trim() || "unknown";
+    allPatches.add(patch);
     const eventId = slug(game.event);
     let event = events.get(eventId);
     if (!event) {
       const year = Number(/(20\d\d)/.exec(game.event)?.[1] ?? game.date.slice(0, 4));
-      event = { id: eventId, name: game.event, league: game.event.split(" - ")[0], year, from: game.date, to: game.date, games: 0 };
+      event = { id: eventId, name: game.event, league: game.event.split(" - ")[0], year, from: game.date, to: game.date, games: 0, patches: [] };
       events.set(eventId, event);
     }
+    let seenPatches = eventPatches.get(eventId);
+    if (!seenPatches) {
+      seenPatches = new Set();
+      eventPatches.set(eventId, seenPatches);
+    }
+    seenPatches.add(patch);
     event.games++;
     if (game.date < event.from) event.from = game.date;
     if (game.date > event.to) event.to = game.date;
 
-    const lb = (league[eventId] ??= { games: 0, blueWins: 0, champs: {} });
+    const patchLeague = (leaguePatchBuckets[eventId] ??= new Map());
+    let lb = patchLeague.get(patch);
+    if (!lb) {
+      lb = { games: 0, blueWins: 0, champs: {} };
+      patchLeague.set(patch, lb);
+    }
     lb.games++;
     const gameNo = Math.min(Math.max(game.game, 1), 5) - 1;
 
@@ -84,13 +188,20 @@ export function aggregate(games: RawGame[], options: AggregateOptions = {}): Sta
       if (!entry) {
         entry = { id: team.id, name: team.name, leagues: [], lastSeen: game.date, events: {} };
         teams.set(team.id, entry);
+        teamPatchBuckets.set(team.id, {});
       }
       if (game.date >= entry.lastSeen) {
         entry.lastSeen = game.date;
         entry.name = team.name;
       }
       if (!entry.leagues.includes(event.league)) entry.leagues.push(event.league);
-      const bucket = (entry.events[eventId] ??= emptyBucket());
+      const eventBuckets = teamPatchBuckets.get(team.id)!;
+      const patchBuckets = (eventBuckets[eventId] ??= new Map());
+      let bucket = patchBuckets.get(patch);
+      if (!bucket) {
+        bucket = emptyBucket();
+        patchBuckets.set(patch, bucket);
+      }
       const won = team.won ? 1 : 0;
       bucket.games++;
       bucket.wins += won;
@@ -182,6 +293,16 @@ export function aggregate(games: RawGame[], options: AggregateOptions = {}): Sta
   const keep = (table: Record<string, [number, number]>) =>
     Object.fromEntries(Object.entries(table).filter(([, v]) => v[0] >= minPair).sort(([x], [y]) => x.localeCompare(y)));
   const dates = games.map((g) => g.date).sort();
+  const rangedTeams = [...teams.values()].map((team) => {
+    const eventBuckets = teamPatchBuckets.get(team.id)!;
+    const rangedEvents = Object.fromEntries(Object.entries(eventBuckets)
+      .map(([eventId, buckets]) => [eventId, patchRanges(buckets, emptyBucket, mergeTeamBucket)] as const)
+      .filter(([, ranges]) => ranges.length > 0));
+    return { ...team, events: rangedEvents };
+  }).filter((team) => Object.keys(team.events).length > 0);
+  const league = Object.fromEntries(Object.entries(leaguePatchBuckets)
+    .map(([eventId, buckets]) => [eventId, patchRanges(buckets, () => ({ games: 0, blueWins: 0, champs: {} }), mergeLeagueBucket)] as const));
+  for (const event of events.values()) event.patches = [...(eventPatches.get(event.id) ?? [])].sort(comparePatch);
   return {
     generated: options.generated ?? new Date().toISOString().slice(0, 10),
     source: options.source ?? "",
@@ -191,7 +312,8 @@ export function aggregate(games: RawGame[], options: AggregateOptions = {}): Sta
     to: dates[dates.length - 1] ?? "",
     events: [...events.values()].sort((x, y) => x.from.localeCompare(y.from)),
     champions: [...champions].sort((x, y) => x.localeCompare(y)),
-    teams: [...teams.values()].sort((x, y) => x.name.localeCompare(y.name)),
+    patches: [...allPatches].sort(comparePatch),
+    teams: rangedTeams.sort((x, y) => x.name.localeCompare(y.name)),
     league,
     pairs: keep(pairs),
     versus: keep(versus),

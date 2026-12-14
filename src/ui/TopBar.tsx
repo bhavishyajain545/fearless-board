@@ -2,7 +2,7 @@ import { ClipboardList, Download, FlaskConical, RotateCcw, Upload } from "lucide
 import { useRef } from "react";
 import { toast } from "sonner";
 import { score } from "../engine/draft";
-import { SCOPES } from "../engine/stats";
+import { patchStartsInScope, SCOPES } from "../engine/stats";
 import type { FearlessMode } from "../engine/types";
 import { useApp, validateSeries } from "../store";
 import { useCtx } from "./useCtx";
@@ -12,6 +12,8 @@ export function TopBar({ onPrep }: { onPrep: () => void }) {
   const { patch, resetSeries, load, showLean, toggleLean } = useApp();
   const file = useRef<HTMLInputElement>(null);
   const { series, stats } = ctx;
+  const patchOptions = patchStartsInScope(stats, series.scope, [series.ourTeamId, series.oppTeamId]);
+  const selectedMinPatch = series.minPatch && patchOptions.includes(series.minPatch) ? series.minPatch : "";
   const s = score(series);
   const teams = [...stats.teams].sort((a, b) => b.lastSeen.localeCompare(a.lastSeen) || a.name.localeCompare(b.name));
   const groups = new Map<string, typeof teams>();
@@ -84,6 +86,12 @@ export function TopBar({ onPrep }: { onPrep: () => void }) {
         <label className="flex flex-col"><span className="label">Data scope</span>
           <select className="select" aria-label="Data scope" value={series.scope} onChange={(e) => patch({ scope: e.target.value })} title={SCOPES.find((x) => x.id === series.scope)?.hint}>
             {SCOPES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+          </select>
+        </label>
+        <label className="flex flex-col"><span className="label">Patch</span>
+          <select className="select" aria-label="Minimum patch" value={selectedMinPatch} onChange={(e) => patch({ minPatch: e.target.value || null })}>
+            <option value="">All patches</option>
+            {patchOptions.map((patchName) => <option key={patchName} value={patchName}>{patchName} and later</option>)}
           </select>
         </label>
       </div>

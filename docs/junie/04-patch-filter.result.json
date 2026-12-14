@@ -1,0 +1,82 @@
+{
+  "tool": "Junie CLI 26.12.1 (build 4289.5), headless mode, signed in with a JetBrains account",
+  "sessionId": "session-261214-233859-6cmt",
+  "taskName": "Add Privacy-Safe Patch Filtering to Statistics",
+  "startedUtc": "2026-12-14T18:08:55Z",
+  "endedUtc": "2026-12-14T18:39:24Z",
+  "baseCommit": "bd45d9b",
+  "llmUsage": [
+    {
+      "model": "junie-lite/gpt-6-luna",
+      "calls": 177,
+      "cost": 0.0,
+      "inputTokens": 73003,
+      "cacheInputTokens": 4690366,
+      "cacheCreateTokens": 327174,
+      "outputTokens": 51485
+    }
+  ],
+  "changedFiles": [
+    {
+      "path": "METHODOLOGY.md",
+      "change": "modified"
+    },
+    {
+      "path": "e2e/app.spec.ts",
+      "change": "modified"
+    },
+    {
+      "path": "src/App.tsx",
+      "change": "modified"
+    },
+    {
+      "path": "src/engine/aggregate.ts",
+      "change": "modified"
+    },
+    {
+      "path": "src/engine/draft.ts",
+      "change": "modified"
+    },
+    {
+      "path": "src/engine/prep.ts",
+      "change": "modified"
+    },
+    {
+      "path": "src/engine/stats.ts",
+      "change": "modified"
+    },
+    {
+      "path": "src/engine/types.ts",
+      "change": "modified"
+    },
+    {
+      "path": "src/store.ts",
+      "change": "modified"
+    },
+    {
+      "path": "src/ui/Intel.tsx",
+      "change": "modified"
+    },
+    {
+      "path": "src/ui/Suggestions.tsx",
+      "change": "modified"
+    },
+    {
+      "path": "src/ui/TopBar.tsx",
+      "change": "modified"
+    },
+    {
+      "path": "src/ui/Tracker.tsx",
+      "change": "modified"
+    },
+    {
+      "path": "tests/stats.test.ts",
+      "change": "modified"
+    },
+    {
+      "path": "tests/store.test.ts",
+      "change": "modified"
+    }
+  ],
+  "result": "Added a minimum-patch filter backed by non-overlapping patch ranges that never publish team or league buckets below five games. Regenerated `public/data/stats.json` at 2,564,745 bytes.\n\n### Changes\n- Grouped aggregation into whole-patch ranges, omitted undersized groups, and retained patch metadata.\n- Added patch filtering to views, series persistence/import validation, the UI, Intel, and prep sheets.\n- Added synthetic unit and Playwright coverage; updated methodology and prevented dashboard panels from collapsing.\n\n### Verification\n- `npm test`: 72 passed; `npx tsc --noEmit` and `npm run build`: passed.\n- `npm run e2e`: 19 passed; `git diff --check`: clean."
+}

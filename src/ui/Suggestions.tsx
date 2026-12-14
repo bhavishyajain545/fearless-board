@@ -17,7 +17,7 @@ export function Suggestions() {
 
   if (!result) {
     return (
-      <Panel title="Suggestions" testId="suggestions">
+      <Panel title="Suggestions" testId="suggestions" className="shrink-0">
         <p className="p-4 text-sm text-ink-300">This draft is complete. Record the result, then start the next game: every champion picked here is carried into the Fearless tracker.</p>
       </Panel>
     );
@@ -27,6 +27,7 @@ export function Suggestions() {
   return (
     <Panel
       testId="suggestions"
+      className="shrink-0"
       title={
         <span className="flex items-center gap-2">
           {ours ? <Lightbulb size={15} className="text-gold" /> : <Radar size={15} className="text-red-side" />}

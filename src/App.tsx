@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Toaster } from "sonner";
 import type { Context } from "./engine/recommend";
-import { leagueView, roleTable, teamView } from "./engine/stats";
+import { leagueView, patchStartsInScope, roleTable, teamView } from "./engine/stats";
 import type { Stats } from "./engine/types";
 import { useApp } from "./store";
 import { DraftBoard } from "./ui/DraftBoard";
@@ -40,7 +40,8 @@ export default function App() {
     const year = Math.max(...stats.events.map((e) => e.year));
     const league = home.leagues[home.leagues.length - 1];
     const seasonGames = (t: (typeof stats.teams)[number]) =>
-      stats.events.filter((e) => e.year === year && e.league === league).reduce((sum, e) => sum + (t.events[e.id]?.games ?? 0), 0);
+      stats.events.filter((e) => e.year === year && e.league === league).reduce((sum, e) =>
+        sum + (t.events[e.id]?.reduce((eventSum, range) => eventSum + range.bucket.games, 0) ?? 0), 0);
     const rival = [...stats.teams].filter((t) => t.id !== home.id).sort((x, y) => seasonGames(y) - seasonGames(x) || x.name.localeCompare(y.name))[0];
     start(home.id, rival.id);
   }, [stats, series, start]);
@@ -50,10 +51,13 @@ export default function App() {
     const merged = extraChampions.length
       ? { ...stats, champions: [...new Set([...stats.champions, ...extraChampions])].sort((a, b) => a.localeCompare(b)) }
       : stats;
-    const us = teamView(merged, series.ourTeamId, series.scope);
-    const them = teamView(merged, series.oppTeamId, series.scope);
+    const options = patchStartsInScope(merged, series.scope, [series.ourTeamId, series.oppTeamId]);
+    const minPatch = series.minPatch && options.includes(series.minPatch) ? series.minPatch : null;
+    const effectiveSeries = minPatch === series.minPatch ? series : { ...series, minPatch };
+    const us = teamView(merged, series.ourTeamId, series.scope, minPatch);
+    const them = teamView(merged, series.oppTeamId, series.scope, minPatch);
     if (!us || !them) return null;
-    return { stats: merged, series, us, them, league: leagueView(merged, series.scope), roles: roleTable(merged) };
+    return { stats: merged, series: effectiveSeries, us, them, league: leagueView(merged, series.scope, minPatch), roles: roleTable(merged) };
   }, [stats, series, extraChampions]);
 
   if (error) {

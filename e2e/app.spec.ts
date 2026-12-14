@@ -265,6 +265,18 @@ test("changing the opponent and the data scope changes the evidence", async ({ p
   await expect(page.getByText("Pick two different teams.")).toBeVisible();
 });
 
+test("minimum patch filter reduces the opponent sample and reports included patches", async ({ page }) => {
+  await open(page);
+  const badge = page.getByTestId("intel").locator("header").getByText(/^n=/);
+  const initial = Number((await badge.innerText()).replace("n=", ""));
+  const filter = page.getByLabel("Minimum patch");
+  const options = await filter.locator("option").count();
+  expect(options).toBeGreaterThan(1);
+  await filter.selectOption({ index: 1 });
+  await expect.poll(async () => Number((await badge.innerText()).replace("n=", ""))).toBeLessThan(initial);
+  await expect(page.getByTestId("intel")).toContainText("Patches");
+});
+
 test("opponent tabs show bans, series shift and macro context", async ({ page }) => {
   await open(page);
   const intel = page.getByTestId("intel");

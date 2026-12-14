@@ -15,13 +15,13 @@ Fearless Board answers the second one live. Every panel is computed from the ser
 
 1. **Extract** (`pipeline/extract.py`). For each series file, take the last full state of each feed session for the draft actions, sides, winners and rosters, and scan the events once for who took first blood, first tower, first dragon, first Rift Herald, first Baron and each void grub. Sessions marked invalid, rolled-back games and unfinished games are skipped. Substitutes listed without a champion are dropped. Result: 1,697 games from 745 series files.
 2. **Infer roles** (`pipeline/roles.py`). The feed has no role field and the player list is in role order only in some events (in LCK Split 3 2025, 59% of player slots are out of their usual position). So: seed a champion-to-role table from the events where list order is stable, then repeatedly assign each team's five players to the five roles by the best fit of (champion's roles) x (player's own history) and rebuild both tables. Four rounds. Afterwards 99.9% of player-games are in the player's usual role; the one player left with mixed roles has 27 games in one and 10 in another. A unit test recovers every role from shuffled synthetic rosters.
-3. **Count** (`src/engine/aggregate.ts`). Per team and per event: games, wins, sides, picks (by role, game number, pick phase, blue first pick), bans (by phase and side), bans faced, each player's champions, and the macro firsts. League-wide: each champion's games, wins, bans and roles; records of champion pairs on the same team and of champions on opposite teams (dropped below 4 games). Blocks are additive, so any set of events can be merged in the browser.
+3. **Count** (`src/engine/aggregate.ts`). Per team and per event, games are grouped into patch ranges; league-wide games are grouped the same way. Published team and league ranges always cover at least 5 games, never split a patch, and a short final range is merged into the preceding range. A range stores counts for wins, sides, picks (by role, game number, pick phase, blue first pick), bans (by phase and side), bans faced, each player's champions, and macro firsts. Champion-pair and champion-matchup records cover the full data set and are dropped below 4 games. Blocks are additive, so any set of qualifying ranges can be merged in the browser.
 
 Only step 3's output is published. It contains counts, not games.
 
 ## Data scope
 
-A coach chooses how far back to look: **Recent form** (the team's latest events, newest first, until at least 30 games are covered), **This season**, or **All data**. Every card states its sample size and the events it comes from.
+A coach chooses how far back to look: **Recent form** (the team's latest events, newest first, until at least 30 games are covered), **This season**, or **All data**. The optional minimum-patch filter includes only ranges starting on that patch or later; recent form counts only games in the selected ranges. Every card states its sample size and the events and patch bounds it comes from.
 
 ## Predicting the opponent
 
@@ -76,7 +76,7 @@ No skill. The best scale factor was 0.05: the fit itself says to almost ignore t
 
 - Sample sizes are small for a single team in a single split; that is why they are printed everywhere and why rates are shrunk.
 - Roles are inferred, not given. The check above says the inference is consistent, not that it is right in every game.
-- Patches are not modelled; the data scope is the only recency control.
+- Patch filtering is range-based rather than patch-exact. The five-game minimum and whole-patch grouping prevent published team and league buckets from exposing fewer than five games.
 - Pair and match-up records are league-wide over the whole data set and are weak evidence; they carry little weight and are shown as counts.
 - The macro card is context (first objectives, grubs, game length), not a macro scouting tool.
 - The data ends on 12 October 2026.

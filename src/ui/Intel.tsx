@@ -30,6 +30,7 @@ export function Intel() {
         </div>
         <div className="mt-1 text-[11px] text-ink-400" title={ctx.them.events.map((e) => e.name).join("\n")}>
           From {ctx.them.events.length} event{ctx.them.events.length === 1 ? "" : "s"}: {ctx.them.events.map((e) => e.name.replace(/^.* - /, "")).join(", ")}
+          {ctx.series.minPatch !== null && <> · Patches {ctx.them.patches ? `${ctx.them.patches[0]} to ${ctx.them.patches[1]}` : "none available"}</>}
         </div>
       </div>
       <div className="flex gap-1 px-3 pt-2.5" role="tablist" aria-label="Opponent tendencies">

@@ -18,7 +18,7 @@ export function Tracker() {
   const total = ctx.stats.champions.length;
 
   return (
-    <Panel testId="tracker" title={<span className="flex items-center gap-2"><Flame size={15} className="text-gold" /> Fearless tracker</span>} right={<span className="text-[11px] font-semibold text-ink-400">{MODE[series.fearless]}</span>}>
+    <Panel testId="tracker" className="shrink-0" title={<span className="flex items-center gap-2"><Flame size={15} className="text-gold" /> Fearless tracker</span>} right={<span className="text-[11px] font-semibold text-ink-400">{MODE[series.fearless]}</span>}>
       <div className="flex flex-col gap-3 p-3">
         {series.fearless === "off" ? (
           <p className="text-sm text-ink-300">Fearless is off: every game starts from the full pool.</p>

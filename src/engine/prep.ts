@@ -87,7 +87,7 @@ export function buildPrep(ctx: Context, today = new Date().toISOString().slice(0
   return {
     title: `${ctx.us.name} vs ${ctx.them.name}`,
     generated: today,
-    sample: `${them.games} games of ${ctx.them.name}: ${ctx.them.events.map((e) => e.name).join(", ")}`,
+    sample: `${them.games} games of ${ctx.them.name}: ${ctx.them.events.map((e) => e.name).join(", ")}${ctx.series.minPatch !== null ? ` · Patches ${ctx.them.patches ? `${ctx.them.patches[0]} to ${ctx.them.patches[1]}` : "none available"}` : ""}`,
     record: `${them.wins} wins, ${them.games - them.wins} losses (${pct(rate(them.wins, them.games))})`,
     sideRecord: `Blue ${them.blue[1]} of ${them.blue[0]} won, red ${them.red[1]} of ${them.red[0]} won`,
     depth,
