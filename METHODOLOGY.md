@@ -23,6 +23,23 @@ Only step 3's output is published. It contains counts, not games.
 
 A coach chooses how far back to look: **Recent form** (the team's latest events, newest first, until at least 30 games are covered), **This season**, or **All data**. The optional minimum-patch filter includes only ranges starting on that patch or later; recent form counts only games in the selected ranges. Every card states its sample size and the events and patch bounds it comes from.
 
+## First Selection: side and draft position are separate
+
+Until 2025 the blue side always banned and picked first. In the data, that holds for all 1,253 games of 2025 and for only 204 of the 444 games of 2026 (45.9%). Since 2026 one team ("First Selection", in a Fearless series the loser of the previous game) chooses either its side or its draft position, and the other team gets the remaining choice.
+
+So each game stores both: our side and the side that drafts first. The 20-step order follows the team that drafts first, and the statistics count first picks and first- and second-pick records by draft position, not by side.
+
+The **First Selection planner** is shown before a game's draft starts. It compares the four choices with the records behind them:
+
+| Choice | Our record | Their record, with what is left to them |
+| --- | --- | --- |
+| Blue side | on blue | on red |
+| Red side | on red | on blue |
+| Draft first | drafting first | drafting second |
+| Draft second | drafting second | drafting first |
+
+Each option's edge is our shrunk win rate minus theirs (k = 10). The planner leans toward a choice only when it beats its alternative (blue vs red, or first vs second) by at least 8 percentage points of edge, and it then names the records behind the lean. Otherwise it says the records do not separate the options. It also lists what we could take with the first pick and what they usually take when they draft first, using only champions that Fearless has left open.
+
 ## Predicting the opponent
 
 For each role the opponent has not filled yet, take their own games in that role on champions that are still available, add a light league-wide prior (3 games' worth, spread by how often each champion is played in that role), and normalise. Because the restriction to available champions is applied first, this is where Fearless shows up: burn a team's two favourite mids and the third moves to the top, and if nothing of theirs is left the league prior fills in and the panel says there is no history.
@@ -83,6 +100,6 @@ No skill. The best scale factor was 0.05: the fit itself says to almost ignore t
 
 ## Testing
 
-- 43 unit tests: draft order, Hard and Soft Fearless, undo, conflicts after editing, series length, the counting (including that merged blocks equal a single pass and that no per-game record is in the output), scopes, role assignment, each kind of suggestion, the prep sheet.
+- 82 unit tests: draft order for both drafting orders, Hard and Soft Fearless, undo, conflicts after editing, series length, saved-file compatibility, the counting (including that merged blocks equal a single pass, that no per-game record is in the output, and that every team and league range in the committed `stats.json` covers at least 5 games), patch ranges and the patch filter, scopes, role assignment, each kind of suggestion, the First Selection planner and its threshold, the prep sheet.
 - 3 Python tests for role inference.
-- 16 Playwright tests on the built app with the real statistics: two full drafts with every burned champion checked in the grid and absent from every suggestion, keyboard flow, filters, side swap, reload, best-of-3 ending, Soft and off modes, the conflict warning, prep sheet download, save and load with bad files refused, changing opponent and scope, adding a champion, the lean label, and a phone-sized screen.
+- 19 Playwright tests on the built app with the real statistics: two full drafts with every burned champion checked in the grid and absent from every suggestion, swapping who drafts first, the First Selection planner, the patch filter, keyboard flow, filters, side swap, reload, best-of-3 ending, Soft and off modes, the conflict warning, prep sheet download, save and load with bad files refused, changing opponent and scope, adding a champion, the lean label, and a phone-sized screen.

@@ -1,5 +1,6 @@
 {
   "tool": "Junie CLI 26.12.1 (build 4289.5), headless mode, signed in with a JetBrains account",
+  "jetbrainsAiLicence": "none (JetBrains AI free tier, Junie Lite)",
   "sessionId": "session-261214-233859-6cmt",
   "taskName": "Add Privacy-Safe Patch Filtering to Statistics",
   "startedUtc": "2026-12-14T18:08:55Z",
